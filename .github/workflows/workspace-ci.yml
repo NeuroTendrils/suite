@@ -68,3 +68,34 @@ jobs:
           python-version: "3.12"
       - run: pip install -e '.[dev]'
       - run: pytest -q
+
+  suite-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e '.[dev,live]'
+      - run: ruff check src/suite_backend/live src/suite_backend/ipc/handlers/live_cmds.py
+      - run: pytest -q
+
+  robot-driver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: "Sidecar placeholder (tauri-build checks that externalBin exists)"
+        run: |
+          mkdir -p apps/desktop/src-tauri/binaries
+          printf '#!/bin/sh\nexit 1\n' > apps/desktop/src-tauri/binaries/suite-backend-x86_64-unknown-linux-gnu
+          chmod +x apps/desktop/src-tauri/binaries/suite-backend-x86_64-unknown-linux-gnu
+      - run: "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib robot::"

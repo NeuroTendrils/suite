@@ -17,6 +17,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+live = [
+  "brainflow>=5.12",
+  "pylsl>=1.16",
+]
 ml = [
   "braindecode>=0.8",
   "torch",

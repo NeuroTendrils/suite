@@ -65,8 +65,8 @@ pub struct Event {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EegSource {
-    /// Streaming from an EEG amplifier. Not available in this build; accepted so the
-    /// interlock does not need changing when a live source is added.
+    /// Streaming from an EEG amplifier (BrainFlow or LSL via the backend `live.*` commands).
+    /// Goes through exactly the same confidence, cooldown and motion-enabled checks.
     Live,
     /// Recorded earlier and replayed from a saved study.
     Prerecorded,
@@ -420,9 +420,6 @@ impl Robot {
         threshold: f64,
         source: EegSource,
     ) -> Result<MoveReport, String> {
-        if source == EegSource::Live {
-            return Err("Live EEG is not supported in this build.".into());
-        }
         if !(confidence.is_finite() && threshold.is_finite()) {
             return Err("Confidence must be a number.".into());
         }
@@ -802,12 +799,14 @@ mod tests {
     }
 
     #[test]
-    fn live_eeg_is_rejected_because_this_build_has_no_live_source() {
+    fn live_eeg_passes_the_same_gate_as_other_sources() {
         let (robot, script, _) = connected();
         robot.arm(true).unwrap();
-        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.99, 0.7, EegSource::Live).unwrap_err();
-        assert!(err.contains("Live EEG"), "{err}");
+        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.65, 0.7, EegSource::Live).unwrap_err();
+        assert!(err.contains("below the threshold"), "{err}");
         assert_eq!(motion_count(&script), 0);
+        robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).unwrap();
+        assert_eq!(motion_count(&script), 1);
     }
 
     #[test]
