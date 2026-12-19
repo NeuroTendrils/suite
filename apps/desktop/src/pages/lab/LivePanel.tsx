@@ -25,6 +25,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
   const [cue, setCue] = useState<{ text: string; i: number; n: number } | null>(null);
   const [decoding, setDecoding] = useState(false);
   const [lastMs, setLastMs] = useState<number | null>(null);
+  const [ageMs, setAgeMs] = useState<number | null>(null);
   const abort = useRef(false);
   const cb = useRef(onPrediction);
   cb.current = onPrediction;
@@ -38,6 +39,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
         const p = await live.predict();
         if (p.ready) {
           setLastMs(p.decode_ms);
+          setAgeMs(p.sample_age_ms ?? null);
           cb.current({ label: p.label, confidence: p.confidence, proba: p.proba, decodeMs: p.decode_ms });
         }
       } catch (e) {
@@ -151,6 +153,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             <Badge tone="ok">{status.kind}</Badge> {status.channels.join(", ")} at {status.sfreq} Hz ·{" "}
             {status.trained ? <>model trained{status.cv_accuracy != null && <> · calibration accuracy {pct(status.cv_accuracy)}</>}</> : "not calibrated yet"}
             {lastMs != null && <> · decode {lastMs.toFixed(1)} ms</>}
+            {ageMs != null && <> · signal age {ageMs.toFixed(0)} ms</>}
           </p>
           <div className="form-row">
             <Field label={`Calibration trials per class: ${reps}`} hint={`About ${Math.round((reps * 2 * (CUE_MS + REST_MS)) / 60000)} min. Sit still, eyes open.`}>

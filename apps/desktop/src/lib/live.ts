@@ -16,7 +16,7 @@ export type LiveStatus = {
 };
 export type LivePrediction =
   | { ready: false; buffered_s: number }
-  | { ready: true; label: string; confidence: number; proba: Array<{ cls: string; p: number }>; decode_ms: number; samples_total: number };
+  | { ready: true; label: string; confidence: number; proba: Array<{ cls: string; p: number }>; decode_ms: number; samples_total: number; sample_age_ms?: number | null };
 
 /** BrainFlow board ids for the boards students are most likely to have. */
 export const BRAINFLOW_BOARDS: Array<{ id: number; label: string; needs: "none" | "serial" | "mac" }> = [

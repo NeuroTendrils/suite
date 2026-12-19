@@ -846,4 +846,40 @@ mod tests {
         robot.poll(generation);
         assert_eq!(robot.status().at_target, Some(true));
     }
+
+    /// Latency of the safety gate: decoder prediction -> checks -> command written to the link.
+    /// Uses the mock link, so it measures this code only; serial transfer and servo motion are
+    /// measured on hardware (docs/guides/LATENCY.md). Run with `--nocapture` to see the numbers.
+    #[test]
+    fn decoder_gate_latency() {
+        let script = Arc::new(StdMutex::new(Script { feedback_ok: true, ..Default::default() }));
+        let robot = Robot::new(Config {
+            motion_interval: Duration::ZERO,
+            decoder_cooldown: Duration::ZERO,
+            handshake_attempts: 1,
+            ..Config::default()
+        });
+        let generation = robot.connect(Box::new(MockLink(script.clone()))).unwrap();
+        robot.arm(true).unwrap();
+        let (mut accept, mut reject) = (Vec::new(), Vec::new());
+        for i in 0..400 {
+            assert!(robot.poll(generation));
+            let cmd = if i % 2 == 0 { SafeCommand::TurnLeft } else { SafeCommand::TurnRight };
+            let t = Instant::now();
+            robot.decoder_command(cmd, 0.9, 0.7, EegSource::Live).unwrap();
+            accept.push(t.elapsed().as_secs_f64() * 1e3);
+            let t = Instant::now();
+            assert!(robot.decoder_command(cmd, 0.5, 0.7, EegSource::Live).is_err());
+            reject.push(t.elapsed().as_secs_f64() * 1e3);
+        }
+        assert_eq!(motion_count(&script), 400, "every accepted prediction reached the link exactly once");
+        let pct = |v: &mut Vec<f64>, q: f64| {
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[((v.len() - 1) as f64 * q).round() as usize]
+        };
+        let (a50, a99) = (pct(&mut accept, 0.5), pct(&mut accept, 0.99));
+        let (r50, r99) = (pct(&mut reject, 0.5), pct(&mut reject, 0.99));
+        println!("gate accept p50 {a50:.4} ms p99 {a99:.4} ms; reject p50 {r50:.4} ms p99 {r99:.4} ms");
+        assert!(a99 < 5.0, "gate accept p99 {a99} ms");
+    }
 }

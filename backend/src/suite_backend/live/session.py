@@ -90,8 +90,16 @@ class LiveSession:
             return {"ready": False, "buffered_s": self.filled / self.sfreq}
         out = self.decoder.predict(w)
         out.update({"ready": True, "decode_ms": (self.clock() - t0) * 1000.0,
-                    "samples_total": self.total})
+                    "samples_total": self.total, "sample_age_ms": self.sample_age_ms()})
         return out
+
+    def sample_age_ms(self) -> float | None:
+        """How old the newest sample is right now: acquisition + transport delay, in ms."""
+        last = getattr(self.source, "last_sample_time", None)
+        clock = getattr(self.source, "clock", None)
+        if last is None or clock is None:
+            return None
+        return max(0.0, (clock() - last) * 1000.0)
 
     def status(self) -> dict:
         return {"kind": self.source.kind, "sfreq": self.sfreq,

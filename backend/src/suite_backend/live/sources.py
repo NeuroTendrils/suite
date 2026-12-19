@@ -73,6 +73,17 @@ class SimulatedSource:
         due = int((self._clock() - self._t0) * self.sfreq)  # type: ignore[operator]
         return self.generate(max(0, due - self._emitted))
 
+    @property
+    def last_sample_time(self) -> float | None:
+        """Clock time at which the newest emitted sample was due (same clock as `clock`)."""
+        if self._t0 is None or self._emitted == 0:
+            return None
+        return self._t0 + (self._emitted - 1) / self.sfreq
+
+    @property
+    def clock(self):  # noqa: ANN201 - the source's own time base
+        return self._clock
+
     def stop(self) -> None:
         self._t0 = None
 
@@ -102,6 +113,12 @@ class BrainFlowSource:
         except Exception:  # noqa: BLE001 - some boards have no names
             self.channel_names = [f"EEG{r}" for r in self._rows]
         self.sfreq = float(BoardShim.get_sampling_rate(board_id))
+        try:
+            self._ts_row: int | None = BoardShim.get_timestamp_channel(board_id)
+        except Exception:  # noqa: BLE001 - boards without a timestamp row
+            self._ts_row = None
+        self.last_sample_time: float | None = None  # unix seconds of the newest sample
+        self.clock = time.time
 
     def start(self) -> None:
         self._board.prepare_session()
@@ -109,6 +126,8 @@ class BrainFlowSource:
 
     def read(self) -> np.ndarray:
         data = self._board.get_board_data()  # drains the buffer
+        if self._ts_row is not None and data.shape[1]:
+            self.last_sample_time = float(data[self._ts_row, -1])
         return data[self._rows] * 1e-6  # BrainFlow EEG is in microvolts
 
     def stop(self) -> None:
@@ -145,14 +164,18 @@ class LslSource:
             ch = ch.next_sibling()
         self.channel_names = names
         self._scale = 1e-6 if units == "uV" else 1.0
+        self.last_sample_time: float | None = None  # LSL clock seconds of the newest sample
+        self.clock = pylsl.local_clock
 
     def start(self) -> None:
         self._inlet.open_stream()
 
     def read(self) -> np.ndarray:
-        chunk, _ = self._inlet.pull_chunk(timeout=0.0)
+        chunk, stamps = self._inlet.pull_chunk(timeout=0.0)
         if not chunk:
             return np.zeros((len(self.channel_names), 0))
+        if stamps:
+            self.last_sample_time = float(stamps[-1]) + self._inlet.time_correction()
         return np.asarray(chunk).T * self._scale
 
     def stop(self) -> None:

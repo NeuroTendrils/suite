@@ -92,3 +92,29 @@ def test_brainflow_synthetic_board_streams() -> None:
         src.stop()
     assert x.shape[0] == 2 and x.shape[1] > 50
     assert np.isfinite(x).all()
+
+
+def test_latency_bench_runs_end_to_end_through_ipc(monkeypatch):
+    from suite_backend.live import bench
+
+    monkeypatch.setattr(bench, "calibrate",
+                        lambda sess, **k: bench.LiveSession.train(_fake_cal(sess)))
+    res = bench.run("simulated", seconds=0.6, rate_hz=20, window_s=0.5, through_ipc=True)
+    assert res["decode_ms"]["n"] > 0
+    assert res["sample_age_ms"]["n"] == res["decode_ms"]["n"]
+    assert res["decision_ms"]["p50"] >= res["sample_age_ms"]["p50"]
+    from suite_backend.ipc.handlers import live_cmds
+    assert live_cmds._SESSION["s"] is None, "bench must not leave a session behind"
+
+
+def _fake_cal(sess):
+    """Calibrate from generated data instead of waiting on the wall clock."""
+    from suite_backend.live.sources import SimulatedSource
+
+    gen = SimulatedSource(seed=1)
+    gen.start()  # a separate generator, so the live source's sample clock is untouched
+    for label in ("left_hand", "right_hand") * 3:
+        gen.intent = label
+        sess.cal_windows.append(gen.generate(sess.decoder.window_n))
+        sess.cal_labels.append(label)
+    return sess
