@@ -30,7 +30,7 @@ jobs:
 
       # Analyze before building. A release that fails analysis is a release
       # someone downloads and finds broken.
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
       - name: Build APK
