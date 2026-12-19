@@ -70,7 +70,7 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 55. Auto-update via Tauri updater
 - [ ] 56. Release workflow with changelog from conventional commits
 - [ ] 57. Pin toolchains (Rust, Node, Flutter, Python) for reproducible builds
-- [ ] 58. Dependabot / Renovate for all ecosystems
+- [x] 58. Dependabot / Renovate for all ecosystems
 - [ ] 59. Cache cargo/npm/pip in CI to cut build time
 - [ ] 60. Pre-commit hooks (ruff, black, eslint, prettier, rustfmt, clippy)
 
@@ -80,10 +80,10 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 63. Per-user normalization option from NeuroGuard before export
 - [ ] 64. Consent screen and data-retention settings
 - [ ] 65. Audit log of exports
-- [ ] 66. CodeQL + cargo-audit + pip-audit + npm audit in CI
+- [ ] 66. CodeQL + cargo-audit + pip-audit + npm audit in CI (audit job added, report-only; triage findings)
 - [ ] 67. Tauri CSP and capability review
 - [ ] 68. Signed releases with checksums (SLSA provenance)
-- [ ] 69. SECURITY.md with a disclosure process
+- [x] 69. SECURITY.md with a disclosure process
 - [ ] 70. No network calls by default; document every endpoint
 
 ## H. UX and accessibility
@@ -102,13 +102,13 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [x] 81. LIVE_EEG and LATENCY guides
 - [ ] 82. Architecture diagram (desktop ↔ backend ↔ robot)
 - [ ] 83. API reference generated from the IPC registry
-- [ ] 84. CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue/PR templates
+- [ ] 84. CONTRIBUTING.md (done), CODE_OF_CONDUCT.md, issue/PR templates
 - [ ] 85. Paper-ready methods section and figures from the bench
 - [ ] 86. Demo video (60 s) for applications
 - [ ] 87. NeuroLearn lesson: "how a BCI decides"
 - [ ] 88. NeuroTendrils Labs chapter kit (hardware list, lesson plans)
 - [ ] 89. Public dataset of the team's own calibration sessions (consented)
-- [ ] 90. Citation file (CITATION.cff) and Zenodo DOI
+- [ ] 90. Citation file (done) and Zenodo DOI
 
 ## J. Organization and growth
 - [ ] 91. Website with live demo (simulated) and download links
@@ -120,4 +120,4 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 97. Public roadmap board (GitHub Projects)
 - [ ] 98. Good-first-issue labels for chapter students
 - [ ] 99. Annual impact report
-- [ ] 100. v1.0 release: signed installers, docs, measured latency, real-user pilot
+- [ ] 100. v1.0 release (needs a LICENSE: ry to choose, e.g. MIT or Apache-2.0): signed installers, docs, measured latency, real-user pilot

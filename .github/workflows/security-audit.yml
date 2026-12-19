@@ -1,0 +1,32 @@
+name: Security audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    # Report-only until the existing findings are triaged (ROADMAP item 66).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: pip-audit
+        run: |
+          pip install pip-audit
+          cd backend && pip install -e . && pip-audit --progress-spinner off
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: npm audit
+        run: cd apps/desktop && npm ci --ignore-scripts && npm audit --audit-level=high
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked
+          cd apps/desktop/src-tauri && cargo audit
