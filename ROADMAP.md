@@ -15,10 +15,10 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 10. Shorter sliding windows (0.5/1.0 s) with an accuracy vs latency table
 
 ## B. Decoding quality
-- [ ] 11. CSP + LDA decoder option (standard MI baseline)
+- [x] 11. CSP + LDA decoder option (standard MI baseline)
 - [ ] 12. Riemannian tangent-space decoder (pyriemann)
 - [ ] 13. EEGNet template (replaces the stub) with ONNX export
-- [ ] 14. Probability smoothing (EMA) and a dwell requirement before commands
+- [x] 14. Probability smoothing (EMA) and a dwell requirement before commands
 - [ ] 15. "Rest" class so the arm stays still when you are not imagining
 - [ ] 16. Adaptive recalibration (unsupervised mean shift between sessions)
 - [ ] 17. Per-user model files with metadata (date, headset, accuracy)

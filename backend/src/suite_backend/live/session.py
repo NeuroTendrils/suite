@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from suite_backend.live.decoder import BandPowerDecoder
+from suite_backend.live.decoder import BandPowerDecoder, CspLdaDecoder, IntentFilter
 from suite_backend.live.sources import LiveSource
 
 
@@ -12,7 +12,8 @@ class LiveSession:
     """Ring buffer + calibration + decoding around one live source."""
 
     def __init__(self, source: LiveSource, buffer_s: float = 30.0, window_s: float = 2.0,
-                 clock=time.monotonic) -> None:
+                 clock=time.monotonic, decoder: str = "bandpower",
+                 intent: IntentFilter | None = None) -> None:
         self.source = source
         self.clock = clock
         self.sfreq = source.sfreq
@@ -20,7 +21,11 @@ class LiveSession:
         self.buf = np.zeros((self.n_ch, int(buffer_s * self.sfreq)))
         self.filled = 0
         self.total = 0
-        self.decoder = BandPowerDecoder(self.sfreq, window_s)
+        if decoder not in ("bandpower", "csp"):
+            raise ValueError(f"unknown decoder {decoder!r}")
+        self.decoder_kind = decoder
+        self.decoder = (CspLdaDecoder if decoder == "csp" else BandPowerDecoder)(self.sfreq, window_s)
+        self.intent = intent or IntentFilter()
         self.cal_windows: list[np.ndarray] = []
         self.cal_labels: list[str] = []
         self._trial: tuple[str, int] | None = None
@@ -80,7 +85,10 @@ class LiveSession:
         return {"label": label, "windows": added, "total": len(self.cal_labels)}
 
     def train(self) -> dict:
-        return self.decoder.fit(self.cal_windows, self.cal_labels)
+        self.intent.reset()
+        res = self.decoder.fit(self.cal_windows, self.cal_labels)
+        res["decoder"] = self.decoder_kind
+        return res
 
     def predict(self) -> dict:
         t0 = self.clock()
@@ -89,6 +97,7 @@ class LiveSession:
         if w is None:
             return {"ready": False, "buffered_s": self.filled / self.sfreq}
         out = self.decoder.predict(w)
+        out.update(self.intent.update(out["proba"]))
         out.update({"ready": True, "decode_ms": (self.clock() - t0) * 1000.0,
                     "samples_total": self.total, "sample_age_ms": self.sample_age_ms()})
         return out
@@ -107,6 +116,7 @@ class LiveSession:
                 "buffered_s": self.filled / self.sfreq, "samples_total": self.total,
                 "calibration": {c: self.cal_labels.count(c) for c in sorted(set(self.cal_labels))},
                 "trained": bool(self.decoder.classes), "cv_accuracy": self.decoder.cv_accuracy,
+                "decoder": self.decoder_kind,
                 "cue": self._trial[0] if self._trial else None}
 
     def stop(self) -> None:

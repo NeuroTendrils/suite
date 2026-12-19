@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from suite_backend.app_context import AppContext
 from suite_backend.ipc.registry import REGISTRY
 from suite_backend.live import LiveSession, available_sources, make_source
+from suite_backend.live.decoder import IntentFilter
 
 _SESSION: dict[str, LiveSession | None] = {"s": None}
 
@@ -34,6 +35,10 @@ class LiveStartParams(BaseModel):
     units: Literal["uV", "V"] = "uV"
     seed: int = 0
     window_s: float = 2.0
+    decoder: Literal["bandpower", "csp"] = "bandpower"
+    smoothing: float = 0.4
+    dwell: int = 3
+    intent_threshold: float = 0.7
 
 
 class CueParams(BaseModel):
@@ -52,8 +57,11 @@ def live_start(params: LiveStartParams, ctx: AppContext) -> dict:
     if _SESSION["s"] is not None:
         _SESSION["s"].stop()
         _SESSION["s"] = None
-    opts = params.model_dump(exclude={"kind", "window_s"})
-    _SESSION["s"] = LiveSession(make_source(params.kind, **opts), window_s=params.window_s)
+    opts = params.model_dump(exclude={"kind", "window_s", "decoder", "smoothing", "dwell",
+                                      "intent_threshold"})
+    intent = IntentFilter(alpha=params.smoothing, threshold=params.intent_threshold, dwell=params.dwell)
+    _SESSION["s"] = LiveSession(make_source(params.kind, **opts), window_s=params.window_s,
+                                decoder=params.decoder, intent=intent)
     return _SESSION["s"].status()
 
 

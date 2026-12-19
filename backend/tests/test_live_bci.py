@@ -118,3 +118,55 @@ def _fake_cal(sess):
         sess.cal_windows.append(gen.generate(sess.decoder.window_n))
         sess.cal_labels.append(label)
     return sess
+
+
+def test_intent_filter_needs_dwell_and_refires_only_after_fresh_frames():
+    from suite_backend.live import IntentFilter
+
+    f = IntentFilter(alpha=1.0, threshold=0.7, dwell=3)
+    hi = [{"cls": "left_hand", "p": 0.9}, {"cls": "right_hand", "p": 0.1}]
+    lo = [{"cls": "left_hand", "p": 0.55}, {"cls": "right_hand", "p": 0.45}]
+    assert [f.update(hi)["command"] for _ in range(3)] == [None, None, "left_hand"]
+    assert f.update(hi)["command"] is None, "a held intention must not fire every frame"
+    f.update(lo)
+    assert f.update(hi)["command"] is None
+
+
+def test_intent_filter_smoothing_suppresses_a_single_spike():
+    from suite_backend.live import IntentFilter
+
+    f = IntentFilter(alpha=0.3, threshold=0.7, dwell=1)
+    flat = [{"cls": "a", "p": 0.5}, {"cls": "b", "p": 0.5}]
+    spike = [{"cls": "a", "p": 0.99}, {"cls": "b", "p": 0.01}]
+    for _ in range(5):
+        f.update(flat)
+    out = f.update(spike)
+    assert out["command"] is None and out["smoothed_confidence"] < 0.7
+
+
+def test_csp_decoder_separates_simulated_left_and_right():
+    from suite_backend.live import CspLdaDecoder
+    from suite_backend.live.sources import SimulatedSource
+
+    src = SimulatedSource(seed=3)
+    src.start()
+    dec = CspLdaDecoder(src.sfreq, window_s=2.0)
+    wins, labels = [], []
+    for i in range(30):
+        src.intent = "left_hand" if i % 2 else "right_hand"
+        wins.append(src.generate(dec.window_n))
+        labels.append(src.intent)
+    res = dec.fit(wins, labels)
+    assert res["cv_accuracy"] is not None and res["cv_accuracy"] > 0.8
+    src.intent = "left_hand"
+    assert dec.predict(src.generate(dec.window_n))["label"] == "left_hand"
+
+
+def test_live_start_accepts_decoder_choice():
+    from suite_backend.ipc.handlers import live_cmds
+
+    out = live_cmds.live_start(live_cmds.LiveStartParams(kind="simulated", decoder="csp", dwell=2), None)
+    try:
+        assert out["decoder"] == "csp"
+    finally:
+        live_cmds.live_stop(live_cmds.Empty(), None)

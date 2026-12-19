@@ -40,7 +40,13 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
         if (p.ready) {
           setLastMs(p.decode_ms);
           setAgeMs(p.sample_age_ms ?? null);
-          cb.current({ label: p.label, confidence: p.confidence, proba: p.proba, decodeMs: p.decode_ms });
+          // Smoothed probabilities (backend EMA) feed the same agreement gate as other sources.
+          cb.current({
+            label: p.smoothed_label ?? p.label,
+            confidence: p.smoothed_confidence ?? p.confidence,
+            proba: p.proba,
+            decodeMs: p.decode_ms,
+          });
         }
       } catch (e) {
         setError(describeError(e).detail);
