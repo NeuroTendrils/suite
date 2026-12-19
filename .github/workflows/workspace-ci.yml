@@ -52,7 +52,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos  # Flutter 3.50 marks package:flutter/material.dart deprecated (info); warnings and errors still fail
       - run: flutter test
       - run: flutter build web --release
 
