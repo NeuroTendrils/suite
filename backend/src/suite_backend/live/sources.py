@@ -81,7 +81,7 @@ class SimulatedSource:
         return self._t0 + (self._emitted - 1) / self.sfreq
 
     @property
-    def clock(self):  # noqa: ANN201 - the source's own time base
+    def clock(self):
         return self._clock
 
     def stop(self) -> None:
