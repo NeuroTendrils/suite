@@ -5,6 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "suite-backend"
 version = "0.1.0"
+license = { text = "MIT" }
 description = "NeuroTendrils Suite local scientific runtime"
 readme = "README.md"
 requires-python = ">=3.11"
