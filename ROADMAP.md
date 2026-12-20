@@ -33,7 +33,7 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 24. Rust simulation backend (no arm needed) for demos and CI
 - [ ] 25. 3D arm preview in the UI driven by commanded pose
 - [ ] 26. Command log export (CSV) for papers
-- [ ] 27. Watchdog: auto-disarm if decoding stops for N seconds
+- [x] 27. Watchdog: auto-disarm if decoding stops for N seconds
 - [ ] 28. Hardware E-stop button support (serial or USB HID)
 - [ ] 29. Support a 6-DoF arm profile (matches the Jetson abstract)
 - [ ] 30. Robot fault injection tests (unplug, garbage, slow firmware)
@@ -100,9 +100,9 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 
 ## I. Docs, research and community
 - [x] 81. LIVE_EEG and LATENCY guides
-- [ ] 82. Architecture diagram (desktop ↔ backend ↔ robot)
+- [x] 82. Architecture diagram (desktop ↔ backend ↔ robot)
 - [ ] 83. API reference generated from the IPC registry
-- [ ] 84. CONTRIBUTING.md (done), CODE_OF_CONDUCT.md, issue/PR templates
+- [x] 84. CONTRIBUTING.md (done), CODE_OF_CONDUCT.md, issue/PR templates
 - [ ] 85. Paper-ready methods section and figures from the bench
 - [ ] 86. Demo video (60 s) for applications
 - [ ] 87. NeuroLearn lesson: "how a BCI decides"

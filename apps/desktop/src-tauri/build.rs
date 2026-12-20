@@ -11,6 +11,8 @@ fn main() {
         "robot_disarm",
         "robot_preset",
         "robot_decoder_command",
+        "robot_live_heartbeat",
+        "robot_live_stopped",
         "robot_estop",
         "robot_clear_estop",
       ]),

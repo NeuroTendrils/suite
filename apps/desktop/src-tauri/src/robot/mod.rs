@@ -107,6 +107,16 @@ pub fn robot_decoder_command(
 }
 
 #[tauri::command(async)]
+pub fn robot_live_heartbeat(state: tauri::State<'_, RobotState>) {
+    state.0.live_heartbeat();
+}
+
+#[tauri::command(async)]
+pub fn robot_live_stopped(state: tauri::State<'_, RobotState>) {
+    state.0.live_stopped();
+}
+
+#[tauri::command(async)]
 pub fn robot_estop(state: tauri::State<'_, RobotState>) -> Result<String, String> {
     state.0.estop()
 }

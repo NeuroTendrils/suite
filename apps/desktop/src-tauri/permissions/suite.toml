@@ -6,4 +6,4 @@ commands.allow = ["suite_call", "batch.preview", "batch.execute", "recipe.export
 [[permission]]
 identifier = "allow-robot"
 description = "Allow the UI to discover, connect to, and command the RoArm-M2-S through the safety-checked robot driver."
-commands.allow = ["robot_list_ports", "robot_connect", "robot_disconnect", "robot_status", "robot_arm", "robot_disarm", "robot_preset", "robot_decoder_command", "robot_estop", "robot_clear_estop"]
+commands.allow = ["robot_list_ports", "robot_connect", "robot_disconnect", "robot_status", "robot_arm", "robot_disarm", "robot_preset", "robot_decoder_command", "robot_live_heartbeat", "robot_live_stopped", "robot_estop", "robot_clear_estop"]

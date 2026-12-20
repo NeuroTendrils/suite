@@ -30,6 +30,9 @@ pub struct Config {
     /// Feedback within this distance (rad) of the target counts as "reached". Also how far
     /// past the app limits a measured joint may be and still be armed (sensor noise).
     pub reach_tolerance: f64,
+    /// Live-EEG watchdog: if the live decoder stops sending heartbeats for this long while
+    /// motion is enabled, the arm is disarmed. Live decoder commands also need a fresh heartbeat.
+    pub decoder_watchdog: Duration,
 }
 
 impl Default for Config {
@@ -43,6 +46,7 @@ impl Default for Config {
             min_decoder_confidence: 0.6,
             handshake_attempts: 3,
             reach_tolerance: 0.08,
+            decoder_watchdog: Duration::from_millis(2000),
         }
     }
 }
@@ -119,6 +123,7 @@ struct Inner {
     target: Option<Pose>,
     last_motion: Option<Instant>,
     last_decoder_motion: Option<Instant>,
+    live_heartbeat: Option<Instant>,
     last_delivery: Option<Delivery>,
     estop_confirmed: Option<bool>,
     failures: u32,
@@ -170,6 +175,7 @@ impl Robot {
                 target: None,
                 last_motion: None,
                 last_decoder_motion: None,
+                live_heartbeat: None,
                 last_delivery: None,
                 estop_confirmed: None,
                 failures: 0,
@@ -292,6 +298,21 @@ impl Robot {
             inner.target = None;
             inner.log("warn", "The arm rebooted (power or USB reset) and ran its power-on move. Disarmed.");
         }
+        if let Some(t) = inner.live_heartbeat {
+            if t.elapsed() > self.cfg.decoder_watchdog {
+                inner.live_heartbeat = None;
+                if inner.armed {
+                    inner.armed = false;
+                    inner.log(
+                        "warn",
+                        format!(
+                            "Watchdog: no live EEG decode for {} ms. Disarmed.",
+                            self.cfg.decoder_watchdog.as_millis()
+                        ),
+                    );
+                }
+            }
+        }
         if inner.failures >= self.cfg.loss_after_failures {
             let reason = format!("No feedback from the arm {} times in a row.", inner.failures);
             inner.log("error", format!("Connection lost: {reason} Disarmed; no commands will be sent until you reconnect."));
@@ -332,6 +353,16 @@ impl Robot {
         inner.target = Some(clamped);
         inner.log("info", "Motion enabled after the operator confirmed the area is safe.");
         Ok(())
+    }
+
+    /// The live decoder produced a fresh prediction. Keeps the watchdog fed.
+    pub fn live_heartbeat(&self) {
+        self.lock().live_heartbeat = Some(Instant::now());
+    }
+
+    /// The live decoder stopped on purpose; the watchdog stops watching.
+    pub fn live_stopped(&self) {
+        self.lock().live_heartbeat = None;
     }
 
     pub fn disarm(&self) {
@@ -433,6 +464,11 @@ impl Robot {
             return Err(format!("Rejected: confidence {confidence:.2} is below the threshold {threshold:.2}."));
         }
         let mut inner = self.lock();
+        if source == EegSource::Live
+            && !inner.live_heartbeat.is_some_and(|t| t.elapsed() <= self.cfg.decoder_watchdog)
+        {
+            return Err("Rejected: no fresh live EEG decode (watchdog).".into());
+        }
         if let Some(t) = inner.last_decoder_motion {
             if t.elapsed() < self.cfg.decoder_cooldown {
                 return Err(format!(
@@ -802,6 +838,7 @@ mod tests {
     fn live_eeg_passes_the_same_gate_as_other_sources() {
         let (robot, script, _) = connected();
         robot.arm(true).unwrap();
+        robot.live_heartbeat();
         let err = robot.decoder_command(SafeCommand::TurnLeft, 0.65, 0.7, EegSource::Live).unwrap_err();
         assert!(err.contains("below the threshold"), "{err}");
         assert_eq!(motion_count(&script), 0);
@@ -847,6 +884,38 @@ mod tests {
         assert_eq!(robot.status().at_target, Some(true));
     }
 
+    #[test]
+    fn watchdog_disarms_when_live_decoding_stops() {
+        let script = Arc::new(StdMutex::new(Script { feedback_ok: true, ..Default::default() }));
+        let robot = Robot::new(Config { decoder_watchdog: Duration::from_millis(40), ..fast_cfg() });
+        let generation = robot.connect(Box::new(MockLink(script.clone()))).unwrap();
+        robot.arm(true).unwrap();
+        robot.live_heartbeat();
+        assert!(robot.poll(generation));
+        assert!(robot.status().armed, "fresh heartbeat keeps motion enabled");
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(robot.poll(generation));
+        assert!(!robot.status().armed, "stale live stream must disarm");
+        let before = motion_count(&script);
+        assert!(robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).is_err());
+        assert_eq!(motion_count(&script), before);
+    }
+
+    #[test]
+    fn live_commands_need_a_fresh_heartbeat_but_stopping_on_purpose_does_not_disarm() {
+        let (robot, script, generation) = connected();
+        robot.arm(true).unwrap();
+        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).unwrap_err();
+        assert!(err.contains("watchdog"), "{err}");
+        assert_eq!(motion_count(&script), 0);
+        robot.live_heartbeat();
+        robot.live_stopped();
+        assert!(robot.poll(generation));
+        assert!(robot.status().armed, "an intentional stop is not a fault");
+        // Other sources are unaffected by the live watchdog.
+        robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Simulated).unwrap();
+    }
+
     /// Latency of the safety gate: decoder prediction -> checks -> command written to the link.
     /// Uses the mock link, so it measures this code only; serial transfer and servo motion are
     /// measured on hardware (docs/guides/LATENCY.md). Run with `--nocapture` to see the numbers.
@@ -863,6 +932,7 @@ mod tests {
         robot.arm(true).unwrap();
         let (mut accept, mut reject) = (Vec::new(), Vec::new());
         for i in 0..400 {
+            robot.live_heartbeat();
             assert!(robot.poll(generation));
             let cmd = if i % 2 == 0 { SafeCommand::TurnLeft } else { SafeCommand::TurnRight };
             let t = Instant::now();

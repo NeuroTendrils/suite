@@ -31,6 +31,10 @@ pip install -e '.[live]'   # brainflow + pylsl
    through the gate (confidence, mapping, agreement, cooldown); the Rust driver re-checks
    confidence and cooldown before any motion.
 
+## Watchdog
+
+While live decoding runs, the BCI Lab sends the arm a heartbeat after every fresh prediction (samples under 1 s old). The Rust controller refuses live-EEG commands without a heartbeat in the last 2 s, and disarms the arm if heartbeats stop while motion is enabled (headset unplugged, backend crash, frozen stream). Stopping decoding on purpose ends the watching without disarming. Tests: `watchdog_disarms_when_live_decoding_stops` and `live_commands_need_a_fresh_heartbeat_but_stopping_on_purpose_does_not_disarm` in `src-tauri/src/robot/controller.rs`.
+
 ## Backend commands
 
 `live.sources`, `live.start`, `live.status`, `live.cue.start`, `live.cue.end`, `live.train`,

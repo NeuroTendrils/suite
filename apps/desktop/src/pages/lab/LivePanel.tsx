@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, Field } from "../../components/ui";
 import { describeError } from "../../lib/errors";
+import { robot } from "../../lib/robot";
 import { BRAINFLOW_BOARDS, calibrationPlan, live, type LiveKind, type LiveStatus } from "../../lib/live";
 
 const CLASSES = ["left_hand", "right_hand"];
@@ -8,6 +9,8 @@ const CLASS_TEXT: Record<string, string> = { left_hand: "Imagine squeezing your 
 const CUE_MS = 4000;
 const REST_MS = 2000;
 const POLL_MS = 500;
+/** Older samples than this do not feed the arm's watchdog (the stream is stale). */
+const STALE_MS = 1000;
 
 export type LiveOutput = { label: string; confidence: number; proba: Array<{ cls: string; p: number }>; decodeMs: number };
 
@@ -30,7 +33,11 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
   const cb = useRef(onPrediction);
   cb.current = onPrediction;
 
-  useEffect(() => () => { abort.current = true; void live.stop().catch(() => {}); }, []);
+  useEffect(() => () => {
+    abort.current = true;
+    void robot.liveStopped().catch(() => {});
+    void live.stop().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!decoding) return;
@@ -40,6 +47,10 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
         if (p.ready) {
           setLastMs(p.decode_ms);
           setAgeMs(p.sample_age_ms ?? null);
+          if (p.sample_age_ms == null || p.sample_age_ms < STALE_MS) {
+            // Feeds the arm's watchdog; it disarms if these stop while motion is enabled.
+            void robot.liveHeartbeat().catch(() => {});
+          }
           // Smoothed probabilities (backend EMA) feed the same agreement gate as other sources.
           cb.current({
             label: p.smoothed_label ?? p.label,
@@ -83,6 +94,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
   const disconnect = () => run(async () => {
     abort.current = true;
     setDecoding(false);
+    void robot.liveStopped().catch(() => {});
     await live.stop();
     setStatus(null);
   });

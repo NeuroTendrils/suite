@@ -485,6 +485,8 @@ pub fn run() {
             robot::robot_disarm,
             robot::robot_preset,
             robot::robot_decoder_command,
+            robot::robot_live_heartbeat,
+            robot::robot_live_stopped,
             robot::robot_estop,
             robot::robot_clear_estop
         ])
