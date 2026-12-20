@@ -12,7 +12,7 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [x] 7. LATENCY.md with measured numbers and a 240 fps hardware protocol
 - [ ] 8. Run the bench on a real Muse 2 and OpenBCI and commit the JSON
 - [ ] 9. Film the 240 fps end-to-end test (30 commands) and add the median and p95
-- [ ] 10. Shorter sliding windows (0.5/1.0 s) with an accuracy vs latency table
+- [x] 10. Shorter sliding windows (0.5/1.0 s) with an accuracy vs latency table (docs/guides/LATENCY.md)
 
 ## B. Decoding quality
 - [x] 11. CSP + LDA decoder option (standard MI baseline)
@@ -55,7 +55,7 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [x] 42. Rust tests in CI
 - [x] 43. Desktop vitest in CI
 - [x] 44. Live bench smoke test in pytest
-- [ ] 45. Coverage reports (pytest-cov, vitest coverage) with a floor
+- [x] 45. Coverage reports (pytest-cov, vitest coverage) with a floor (backend 80%, CI floor 75%)
 - [ ] 46. Property tests for the pose clamp and protocol (proptest)
 - [ ] 47. Playwright end-to-end test of the BCI Lab with the fake backend
 - [ ] 48. IPC fuzz test (random JSON at the registry)

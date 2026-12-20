@@ -82,7 +82,9 @@ jobs:
           cache: pip
       - run: pip install -e '.[dev,live]'
       - run: ruff check src/suite_backend/live src/suite_backend/ipc/handlers/live_cmds.py
-      - run: pytest -q
+      - run: pip install pytest-cov
+      # Coverage was 80% when this floor was set (2026-12-20); raise it as tests grow.
+      - run: pytest -q --cov=suite_backend --cov-report=term --cov-fail-under=75
 
   robot-driver:
     runs-on: ubuntu-latest

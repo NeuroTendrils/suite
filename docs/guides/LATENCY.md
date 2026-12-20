@@ -22,6 +22,19 @@ What these numbers are not:
 - **The cooldown is deliberate.** The default `decoder_cooldown` of 2.5 s and `motion_interval` of 0.6 s are safety limits, not latency.
 - **These numbers leave out Bluetooth, servo motion and the Tauri webview round trip.** Bluetooth headsets (Muse) add tens of ms. The hardware protocol below measures all of it.
 
+## Window length: accuracy vs waiting for data (real EEG, 2026-12-20)
+
+The decoder needs a window of EEG before it can decide, so the window length is usually the biggest delay in the loop, far above the ~5 ms of software. Measured on PhysioNet EEGMMIDB motor imagery (left vs right hand, imagined), 105 people, channels C3/Cz/C4, 45 trials each, window taken from the start of each trial, 5-fold cross-validation with one window per trial (no split leakage). Mean accuracy across people, chance = 0.50:
+
+| Window | Waiting for data | Band power + LDA | CSP + LDA | People significantly above chance (CSP, binomial p<0.05) | CSP decode time |
+|---|---|---|---|---|---|
+| 0.5 s | 500 ms | 0.532 | 0.595 | 35% | 0.57 ms |
+| 1.0 s | 1000 ms | 0.560 | 0.601 | 35% | 0.57 ms |
+| 2.0 s | 2000 ms | 0.552 | 0.593 | 36% | 0.58 ms |
+| 3.5 s | 3500 ms | 0.552 | 0.602 | 31% | 0.59 ms |
+
+What it means: on three channels, CSP accuracy is flat from 0.5 s to 3.5 s, so a 0.5–1 s window gives the same accuracy with a fraction of the delay. CSP beats band power at every length. Only about a third of people decode clearly above chance with three channels and 45 trials, which is why the Suite keeps the confidence gate, dwell and cooldown. Data: `docs/benchmarks/neurotendrils_window_length.csv` and `..._per_subject.csv`.
+
 ## Reproduce
 
 ```bash
