@@ -58,51 +58,54 @@
 }
 
 [data-theme="dark"] {
+  /* Dark theme derived from the NeuroColors brand (ink #172B3A, tide, brain pink, moss)
+     instead of a generic blue-grey: deep ink-navy surfaces, the brand tide as accent,
+     brain pink kept for module markers. Contrast checked against WCAG AA for text. */
   /* Surfaces, darkest to lightest */
-  --ink: #0a0d12;          /* signal well — recessed plot background */
-  --bg: #0f1218;           /* app background */
-  --shell: #12161d;        /* title bar, footers */
-  --rail: #0c0f14;         /* navigation rail */
-  --panel: #151a22;        /* cards, side columns */
-  --panel-hi: #1b212b;     /* raised rows, table headers */
-  --hover: #1f2631;
-  --line: #2a3340;
-  --line-soft: #1f2630;
+  --ink: #08131b;          /* signal well — recessed plot background */
+  --bg: #0d1a24;           /* app background */
+  --shell: #10202c;        /* title bar, footers */
+  --rail: #0a1720;         /* navigation rail */
+  --panel: #132532;        /* cards, side columns */
+  --panel-hi: #1a2f3e;     /* raised rows, table headers */
+  --hover: #1f3747;
+  --line: #2a4252;
+  --line-soft: #1d3240;
 
-  --text: #e4e8ef;
-  --dim: #a9b2c1;          /* secondary text */
-  --dimmer: #828c9c;       /* tertiary text, placeholders */
+  --text: #e8eef2;
+  --dim: #a8bac6;          /* secondary text */
+  --dimmer: #8299a8;       /* tertiary text, placeholders */
 
-  --accent: #4d8dff;
-  --accent-hover: #6a9fff;
-  --accent-text: #ffffff;
-  --accent-soft: rgba(77, 141, 255, 0.14);
-  --focus: #7aa9ff;
+  --accent: #4aa3e8;
+  --accent-hover: #6db6ee;
+  --accent-text: #08131b;
+  --accent-soft: rgba(74, 163, 232, 0.14);
+  --focus: #7cc0f2;
 
-  --ok: #3fb68b;
-  --ok-bg: rgba(63, 182, 139, 0.12);
-  --warn: #d9a441;
-  --warn-bg: rgba(217, 164, 65, 0.12);
-  --danger: #e5534b;
-  --danger-bg: rgba(229, 83, 75, 0.12);
+  --ok: #7fb59a;
+  --ok-bg: rgba(127, 181, 154, 0.13);
+  --warn: #d9a656;
+  --warn-bg: rgba(217, 166, 86, 0.13);
+  --danger: #e26a6a;
+  --danger-bg: rgba(226, 106, 106, 0.13);
 
-  --input-bg: #0c1016;
-  --btn-bg: #1a2029;
+  --input-bg: #0a1720;
+  --btn-bg: #17293a;
 
   /* Module identity — used for markers only, never large fills */
-  --mod-home: #4d8dff;
-  --mod-flow: #7fa8ff;
-  --mod-studio: #9d87f5;
+  --mod-home: #ffb8cb;
+  --mod-flow: #4aa3e8;
+  --mod-studio: #b896c9;
   --mod-home-soft: rgba(255, 184, 203, 0.10);
-  --mod-flow-soft: rgba(127, 168, 255, 0.14);
-  --mod-studio-soft: rgba(157, 135, 245, 0.15);
+  --mod-flow-soft: rgba(74, 163, 232, 0.14);
+  --mod-studio-soft: rgba(184, 150, 201, 0.15);
 
   /* Signal */
-  --trace: #7fa8ff;
-  --trace-deep: #4e7de0;
-  --verified: #3fd9a4;
-  --flagged: #ff6b6b;
-  --event: #f0b429;
+  --trace: #6cc3e6;
+  --trace-deep: #19a9d4;
+  --verified: #7fd1a8;
+  --flagged: #ff7a7a;
+  --event: #e8b04a;
 
   color-scheme: dark;
 }
