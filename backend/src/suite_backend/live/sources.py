@@ -157,6 +157,10 @@ class LslSource:
         self._inlet = pylsl.StreamInlet(info, max_buflen=10)
         self.sfreq = float(info.nominal_srate())
         n = info.channel_count()
+        try:  # resolve() returns a header without <desc>; the inlet's own info has the channel labels
+            info = self._inlet.info(timeout)
+        except Exception:  # noqa: BLE001 - labels are a nicety; fall back to EEG0..n
+            pass
         names: list[str] = []
         ch = info.desc().child("channels").child("channel")
         for _ in range(n):
@@ -186,7 +190,9 @@ class LslSource:
 
 
 def available_sources() -> list[dict]:
-    out = [{"kind": "simulated", "available": True, "note": "Generated, not a measurement."}]
+    out = [{"kind": "simulated", "available": True, "note": "Generated, not a measurement."},
+           {"kind": "virtual", "available": True,
+            "note": "Virtual participant (suite_backend.sim): simulated EEG with known intent, not a measurement."}]
     for kind, mod in (("brainflow", "brainflow"), ("lsl", "pylsl")):
         try:
             __import__(mod)
@@ -200,6 +206,13 @@ def available_sources() -> list[dict]:
 def make_source(kind: str, **opts) -> LiveSource:
     if kind == "simulated":
         return SimulatedSource(**{k: v for k, v in opts.items() if k in {"seed", "noise_uv"}})
+    if kind == "virtual":
+        from suite_backend.sim.brain import Subject
+        from suite_backend.sim.source import VirtualBrainSource
+
+        subj = Subject(**{k: v for k, v in opts.items() if k in Subject.__dataclass_fields__})
+        return VirtualBrainSource(montage=opts.get("montage", "motor3"), subject=subj,
+                                  sfreq=float(opts.get("sfreq", 250.0)))
     if kind == "brainflow":
         return BrainFlowSource(**{k: v for k, v in opts.items()
                                   if k in {"board_id", "serial_port", "mac_address", "channels"}})

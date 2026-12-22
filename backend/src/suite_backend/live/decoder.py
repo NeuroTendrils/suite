@@ -113,16 +113,20 @@ class IntentFilter:
     decision rate. The Rust gate still applies its own threshold and cooldown.
     """
 
-    def __init__(self, alpha: float = 0.4, threshold: float = 0.7, dwell: int = 3) -> None:
-        if not 0 < alpha <= 1 or dwell < 1:
-            raise ValueError("alpha must be in (0, 1] and dwell >= 1")
+    def __init__(self, alpha: float = 0.4, threshold: float = 0.7, dwell: int = 3,
+                 idle_labels: tuple[str, ...] = ("rest",), refractory: int = 0) -> None:
+        if not 0 < alpha <= 1 or dwell < 1 or refractory < 0:
+            raise ValueError("alpha must be in (0, 1], dwell >= 1, refractory >= 0")
         self.alpha, self.threshold, self.dwell = alpha, threshold, dwell
+        self.idle_labels = set(idle_labels)   # a calibrated "rest" class never becomes a command
+        self.refractory = refractory          # decisions to sit out after a command fires
         self.reset()
 
     def reset(self) -> None:
         self.p: dict[str, float] = {}
         self._label: str | None = None
         self._count = 0
+        self._quiet = 0
 
     def update(self, proba: list[dict]) -> dict:
         for item in proba:
@@ -136,8 +140,11 @@ class IntentFilter:
             self._label, self._count = label, 1
         else:
             self._label, self._count = None, 0
-        fire = self._count >= self.dwell
+        fire = self._count >= self.dwell and label not in self.idle_labels and self._quiet == 0
+        if self._quiet:
+            self._quiet -= 1
         if fire:
             self._count = 0
+            self._quiet = self.refractory
         return {"smoothed_label": label, "smoothed_confidence": conf,
                 "command": label if fire else None, "dwell": self._count}

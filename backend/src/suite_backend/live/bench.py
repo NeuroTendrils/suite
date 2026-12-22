@@ -103,7 +103,7 @@ def run(kind: str = "simulated", seconds: float = 20.0, rate_hz: float = 10.0,
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kind", default="simulated", choices=["simulated", "brainflow", "lsl"])
+    ap.add_argument("--kind", default="simulated", choices=["simulated", "virtual", "brainflow", "lsl"])
     ap.add_argument("--board-id", type=int, default=-1)
     ap.add_argument("--serial-port", default="")
     ap.add_argument("--seconds", type=float, default=20.0)
