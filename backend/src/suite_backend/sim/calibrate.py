@@ -13,9 +13,8 @@ import argparse
 import csv
 import json
 
-import numpy as np
-
 import mne
+import numpy as np
 
 from ..live.decoder import CspLdaDecoder
 from .brain import VirtualBrain, population

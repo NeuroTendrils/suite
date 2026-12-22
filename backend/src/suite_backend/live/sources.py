@@ -159,7 +159,7 @@ class LslSource:
         n = info.channel_count()
         try:  # resolve() returns a header without <desc>; the inlet's own info has the channel labels
             info = self._inlet.info(timeout)
-        except Exception:  # noqa: BLE001 - labels are a nicety; fall back to EEG0..n
+        except Exception:  # noqa: BLE001, S110 - labels are a nicety; fall back to EEG0..n
             pass
         names: list[str] = []
         ch = info.desc().child("channels").child("channel")

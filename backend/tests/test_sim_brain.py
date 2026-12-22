@@ -7,7 +7,7 @@ from scipy.signal import welch
 
 from suite_backend.live.decoder import IntentFilter
 from suite_backend.live.sources import available_sources, make_source
-from suite_backend.sim import MONTAGES, Schedule, Subject, VirtualBrain, population
+from suite_backend.sim import Schedule, Subject, VirtualBrain, population
 from suite_backend.sim.replay import ReplaySource
 from suite_backend.sim.study import FakeClock, run_person
 

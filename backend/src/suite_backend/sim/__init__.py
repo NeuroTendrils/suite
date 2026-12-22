@@ -3,4 +3,4 @@ measurement; results obtained with it must be reported as simulated."""
 from .brain import MONTAGES, Subject, VirtualBrain, population
 from .scenario import Schedule
 
-__all__ = ["MONTAGES", "Subject", "VirtualBrain", "population", "Schedule"]
+__all__ = ["MONTAGES", "Schedule", "Subject", "VirtualBrain", "population"]
