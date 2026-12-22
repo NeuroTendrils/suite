@@ -13,7 +13,7 @@ class LiveSession:
 
     def __init__(self, source: LiveSource, buffer_s: float = 30.0, window_s: float = 2.0,
                  clock=time.monotonic, decoder: str = "bandpower",
-                 intent: IntentFilter | None = None) -> None:
+                 intent: IntentFilter | None = None, switch=None) -> None:
         self.source = source
         self.clock = clock
         self.sfreq = source.sfreq
@@ -26,6 +26,7 @@ class LiveSession:
         self.decoder_kind = decoder
         self.decoder = (CspLdaDecoder if decoder == "csp" else BandPowerDecoder)(self.sfreq, window_s)
         self.intent = intent or IntentFilter()
+        self.switch = switch          # optional ClenchSwitch: commands only pass while it is engaged
         self.cal_windows: list[np.ndarray] = []
         self.cal_labels: list[str] = []
         self._trial: tuple[str, int] | None = None
@@ -87,6 +88,8 @@ class LiveSession:
     def train(self) -> dict:
         self.intent.reset()
         res = self.decoder.fit(self.cal_windows, self.cal_labels)
+        if self.switch is not None and self.switch.baseline is None:
+            res["switch"] = self.switch.calibrate(self.cal_windows)
         res["decoder"] = self.decoder_kind
         return res
 
@@ -98,6 +101,13 @@ class LiveSession:
             return {"ready": False, "buffered_s": self.filled / self.sfreq}
         out = self.decoder.predict(w)
         out.update(self.intent.update(out["proba"]))
+        if self.switch is not None:
+            sw = self.switch.update(w, self.clock())
+            out["engaged"], out["clench"] = sw["engaged"], sw["clench"]
+            if out.get("command") and not sw["engaged"]:
+                out["blocked_command"], out["command"] = out["command"], None
+            elif out.get("command"):
+                self.switch.consume()
         out.update({"ready": True, "decode_ms": (self.clock() - t0) * 1000.0,
                     "samples_total": self.total, "sample_age_ms": self.sample_age_ms()})
         return out

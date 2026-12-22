@@ -156,3 +156,30 @@ def test_lsl_replay_round_trip():
         src.stop()
     finally:
         stop.set(); th.join(2)
+
+
+def test_clench_switch_detects_a_clench_and_ignores_rest():
+    from suite_backend.live.switch import ClenchSwitch
+
+    b = VirtualBrain("motor3", Subject(seed=12), sfreq=160)
+    sw = ClenchSwitch(160.0, engage_s=4.0)
+    rest = [b.generate(320)[0] for _ in range(20)]
+    sw.calibrate(rest)
+    t, fired_at_rest = 0.0, 0
+    for _ in range(600):                     # 60 s of rest with blinks, checked 10 times a second
+        t += 0.1
+        fired_at_rest += sw.update(b.generate(16)[0], t)["clench"]
+    assert fired_at_rest == 0
+    b.jaw = 1.0
+    hits = [sw.update(b.generate(16)[0], t + 0.1 * i)["clench"] for i in range(1, 8)]
+    assert any(hits) and sw.update(b.generate(16)[0], t + 1.0)["engaged"]
+    sw.consume()
+    assert not sw.update(b.generate(16)[0], t + 1.1)["engaged"]
+
+
+def test_switch_stops_arm_moves_at_rest():
+    off = run_person(Subject(erd_depth=0.5, seed=13), cal_trials=20, online_blocks=6, refractory=20)
+    on = run_person(Subject(erd_depth=0.5, seed=13), cal_trials=20, online_blocks=6, refractory=20,
+                    clench_switch=True)
+    assert on["arm_moves_per_min_rest"] < off["arm_moves_per_min_rest"]
+    assert on["arm_moves_per_min_rest"] <= 2.0

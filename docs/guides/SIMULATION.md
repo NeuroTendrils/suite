@@ -80,12 +80,35 @@ newest-sample age 15.7 to 16.1 ms (median), decode 1.1 to 1.2 ms (median). The s
 outlet's 1/32 s chunk size. This is separate from the 4.7 ms figure in LATENCY.md, which was measured on a
 simulated BrainFlow board with no LSL hop.
 
+## The fix: a jaw-clench on/off switch
+
+`live/switch.py` (`ClenchSwitch`, passed to `LiveSession(switch=...)`): the arm listens only for 4 s after a
+deliberate jaw clench (broadband power above 25 Hz, two checks in a row above the person's resting level) and
+accepts one command per clench.
+
+![Clench switch](../research/simulation/neurotendrils_fig5_clench_switch.png)
+
+| | Replayed, off | Replayed, on | Simulated, off | Simulated, on |
+|---|---|---|---|---|
+| Arm moves per minute at rest, median | 11.7 | 1.0 | 11.7 | 0 |
+| Arm moves that were intended, median | 29% | 40% | 29% | 55% |
+
+In the replay the clench is simulated (30 µV RMS broadband noise added to the real EEG in the 0.6 s before each
+cue). On real resting EEG the detector fired falsely 0.5 times a minute on average (median 0). 41 of 105
+replayed people produced no arm move with the switch on: the decoder was never confident inside the window, so
+the arm stayed still. The errors left are left/right confusions.
+
+```bash
+python -m suite_backend.sim.study --people 60 --decoder csp --refractory 20 --clench-switch
+python -m suite_backend.sim.replay_study --data eegmmidb/ --people 105 --clench-switch
+```
+
 ## Found by these tests
 
 - `LslSource` read channel labels from the resolve result, which carries no channel description, so every
   stream showed up as EEG0, EEG1, ... It now reads them from the inlet. (Caught by the LSL round-trip test.)
 - `IntentFilter` gained `idle_labels` (a calibrated `rest` class never becomes a command) and `refractory`.
 
-Tests: `backend/tests/test_sim_brain.py` (14 tests: planted alpha peak, contralateral ERD, relax/focus
+Tests: `backend/tests/test_sim_brain.py` (16 tests: clench detection and the switch, planted alpha peak, contralateral ERD, relax/focus
 alpha, frontal blinks, jaw EMG, population spread, live decoding of strong and non-responders, IntentFilter
 rest/refractory, replay order and cues, LSL round trip).

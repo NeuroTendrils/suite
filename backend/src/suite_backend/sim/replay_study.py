@@ -25,7 +25,24 @@ from .replay import ReplaySource, load_eegmmidb, stream_lsl
 from .study import FakeClock
 
 
-def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refractory=20, gate_cooldown_s=2.5):
+def add_clenches(src, clench_s=0.6, emg_uv=7.0, seed=0):
+    """Add a simulated jaw-clench burst (broadband muscle noise) in the `clench_s` before each imagery cue of a
+    real recording. The EEG stays real; only the clench is simulated."""
+    rng = np.random.default_rng(seed)
+    x = src.data.copy()
+    for lab, a, _b in src.cue_times():
+        if lab == "rest":
+            continue
+        i1 = int(a * src.sfreq)
+        i0 = max(0, i1 - int(clench_s * src.sfreq))
+        n = i1 - i0
+        w = rng.standard_normal((x.shape[0], n + 1))
+        x[:, i0:i1] += np.diff(w, axis=1) / np.sqrt(2) * emg_uv * 1e-6
+    src.data = x
+
+
+def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refractory=20, gate_cooldown_s=2.5,
+               clench_switch=False, engage_s=4.0, emg_uv=30.0):
     cal_paths, test_paths = paths[:-1], paths[-1:]
     clock = FakeClock()
     src = ReplaySource.eegmmidb(cal_paths, clock=clock)
@@ -48,6 +65,12 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
 
     clock2 = FakeClock()
     test = ReplaySource.eegmmidb(test_paths, clock=clock2)
+    engages_at_rest = 0
+    if clench_switch:
+        from ..live.switch import ClenchSwitch
+        add_clenches(test, emg_uv=emg_uv)
+        sess.switch = ClenchSwitch(test.sfreq, engage_s=engage_s)
+        sess.switch.calibrate(sess.cal_windows)
     sess.source, sess.clock = test, clock2
     sess.buf[:] = 0; sess.filled = 0
     sess.intent.reset()
@@ -64,6 +87,12 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
             rest_s += step
         if not out.get("ready"):
             continue
+        if clench_switch and out.get("clench") and truth == "rest":
+            # a clench placed just before a cue lands in a rest stretch by construction; count only clenches
+            # detected more than 1 s before the next cue as false
+            nxt = [a for lab, a, _ in test.cue_times() if lab != "rest" and a >= clock2.t]
+            if not nxt or nxt[0] - clock2.t > 1.0:
+                engages_at_rest += 1
         if truth != "rest":
             total += 1
             correct += out["label"] == truth
@@ -74,7 +103,9 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
     return {"cv_accuracy": cal["cv_accuracy"], "online_window_accuracy": correct / max(1, total),
             "arm_moves_correct": moves["correct"], "arm_moves_wrong_hand": moves["wrong"],
             "arm_moves_per_min_rest": moves["rest"] / max(1e-9, rest_s / 60.0),
-            "arm_move_precision": moves["correct"] / max(1, sum(moves.values()))}
+            "arm_move_precision": moves["correct"] / sum(moves.values()) if sum(moves.values()) else None,
+            "false_engages_per_min_rest": engages_at_rest / max(1e-9, rest_s / 60.0),
+            "intended_moves_per_min_imagery": moves["correct"] / max(1e-9, (clock2.t - rest_s) / 60.0)}
 
 
 def realtime_latency(paths, seconds=20.0, rate_hz=10.0):
@@ -120,6 +151,8 @@ def main(argv=None):
     ap.add_argument("--people", type=int, default=105)
     ap.add_argument("--decoder", default="csp", choices=["bandpower", "csp"])
     ap.add_argument("--realtime", type=int, default=0, help="also stream N people through real LSL")
+    ap.add_argument("--clench-switch", action="store_true", help="simulated clench before each cue + switch")
+    ap.add_argument("--emg-uv", type=float, default=30.0, help="RMS of the simulated clench at each electrode")
     ap.add_argument("--out", default="")
     a = ap.parse_args(argv)
     import mne
@@ -129,14 +162,20 @@ def main(argv=None):
     for s in subs:
         paths = [os.path.join(a.data, f"{s}R{r:02d}.edf") for r in (4, 8, 12)]
         if all(os.path.exists(p) for p in paths):
-            r = run_person(paths, decoder=a.decoder); r["subject"] = s; rows.append(r)
+            r = run_person(paths, decoder=a.decoder, clench_switch=a.clench_switch, emg_uv=a.emg_uv); r["subject"] = s; rows.append(r)
             print(json.dumps(r))
-    keys = ["cv_accuracy", "online_window_accuracy", "arm_moves_per_min_rest", "arm_move_precision"]
-    summ = {k: {"median": float(np.median([r[k] for r in rows])), "q1": float(np.percentile([r[k] for r in rows], 25)),
-                "q3": float(np.percentile([r[k] for r in rows], 75))} for k in keys}
+    keys = ["cv_accuracy", "online_window_accuracy", "arm_moves_per_min_rest", "arm_move_precision",
+            "false_engages_per_min_rest", "intended_moves_per_min_imagery"]
+    def stat(k):
+        v = [r[k] for r in rows if r[k] is not None]
+        return {"median": float(np.median(v)), "q1": float(np.percentile(v, 25)), "q3": float(np.percentile(v, 75)),
+                "n": len(v)}
+    summ = {k: stat(k) for k in keys}
+    summ["people_with_any_arm_move"] = sum(r["arm_moves_correct"] + r["arm_moves_wrong_hand"] > 0 for r in rows)
     summ["n"] = len(rows)
     rt = [realtime_latency([os.path.join(a.data, f"{s}R04.edf")]) for s in subs[:a.realtime]]
-    res = {"REPLAYED": "PhysioNet EEGMMIDB imagery runs, replayed (not live)", "decoder": a.decoder,
+    res = {"REPLAYED": "PhysioNet EEGMMIDB imagery runs, replayed (not live)"
+           + (f"; simulated jaw clench ({a.emg_uv:g} uV RMS) added before each cue" if a.clench_switch else ""), "decoder": a.decoder,
            "summary": summ, "realtime_lsl": rt, "people": rows}
     print(json.dumps({"summary": summ, "realtime_lsl": rt}, indent=1))
     if a.out:
