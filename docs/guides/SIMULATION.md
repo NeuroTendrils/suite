@@ -53,6 +53,8 @@ runs 4 and 8 through the same `cue_start`/`cue_end` path as the desktop panel, t
 
 ## What the two agree on (December 2026)
 
+![Simulation vs replay](../research/simulation/neurotendrils_fig4_simulation_vs_replay.png)
+
 Recommended settings (CSP, refractory 20 decisions = 2 s, threshold 0.7, dwell 3, Rust gate cooldown 2.5 s):
 
 | | Simulated (n=60) | Replayed real EEG (n=105) |
