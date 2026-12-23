@@ -161,7 +161,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
                 <input value={streamName} onChange={(e) => setStreamName(e.target.value)} />
               </Field>
             )}
-            <Field label="Decoder" hint={decoder === "population" ? "Needs C3, Cz and C4. Learns your signal from about a minute of EEG, no cues." : "You do a cued calibration first."}>
+            <Field label="Decoder" hint={decoder === "population" ? "Needs C3, Cz and C4. Learns your signal from about 30 s of EEG, no cues." : "You do a cued calibration first."}>
               <select value={decoder} onChange={(e) => setDecoder(e.target.value as LiveDecoder)}>
                 <option value="population">Ready now (trained on 105 people)</option>
                 <option value="csp">Calibrate for me (CSP)</option>
