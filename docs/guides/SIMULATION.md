@@ -112,3 +112,21 @@ python -m suite_backend.sim.replay_study --data eegmmidb/ --people 105 --clench-
 Tests: `backend/tests/test_sim_brain.py` (16 tests: clench detection and the switch, planted alpha peak, contralateral ERD, relax/focus
 alpha, frontal blinks, jaw EMG, population spread, live decoding of strong and non-responders, IntentFilter
 rest/refractory, replay order and cues, LSL round trip).
+
+## Shared autonomy: the brain picks the goal (simulation)
+
+`suite_backend.live.autonomy` treats each decoded left/right as evidence about which goal the person wants instead of a step to take. The arm does not move while evidence builds. When one side is clearly ahead (a sequential probability ratio test at a 5% error rate, using the accuracy measured at calibration), the choice narrows like a binary search, and once one goal is left the controller drives straight to it in steps of at most 5 degrees per joint. Every step still goes through the Rust safety gate. Below 55% calibrated accuracy the selector refuses to start.
+
+Simulated reaches to one of four targets (3,000 per row). Direct control is given every advantage: the person stops the instant the arm arrives.
+
+| Decoder accuracy | Direct: unintended moves per reach | Goal selection: unintended moves | Goal selection: right goal | Commands, direct vs goal selection |
+|---|---|---|---|---|
+| 0.60 | 1.23 | 0.03 | 40% | 3.9 vs 53.2 |
+| 0.65 | 0.97 | 0.07 | 88% | 3.3 vs 29.8 |
+| 0.70 | 0.76 | 0.04 | 94% | 2.8 vs 18.7 |
+| 0.80 | 0.39 | 0.02 | 98% | 2.1 vs 9.8 |
+| 0.90 | 0.17 | 0.01 | 98% | 1.7 vs 4.9 |
+
+Goal selection removes most unintended arm motion (0.76 to 0.04 moves per reach at 70% accuracy) and pays for it in time: about six times as many decoded commands. At 60% accuracy it is too slow to be useful within 60 commands. That matches the rest of this guide: the limit is the signal, not the software. Combined with the clench switch, the person clenches once and then steers only the choice, never the motion. These are simulations with an idealised decoder of fixed accuracy, not a user study.
+
+Code: `backend/src/suite_backend/live/autonomy.py`. Tests: `backend/tests/test_autonomy.py` (6 tests).
