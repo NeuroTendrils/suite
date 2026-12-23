@@ -13,9 +13,14 @@ export type LiveStatus = {
   trained: boolean;
   cv_accuracy: number | null;
   cue: string | null;
+  decoder?: LiveDecoder;
+  /** False while the ready-now decoder is still learning this person's signal from unlabelled EEG. */
+  aligned?: boolean;
 };
+/** "population": ready-now model trained on 105 people (C3/Cz/C4), aligned to you from a minute of unlabelled EEG. */
+export type LiveDecoder = "bandpower" | "csp" | "population";
 export type LivePrediction =
-  | { ready: false; buffered_s: number }
+  | { ready: false; buffered_s: number; aligning?: number; aligning_needed?: number }
   | { ready: true; label: string; confidence: number; proba: Array<{ cls: string; p: number }>; decode_ms: number; samples_total: number; sample_age_ms?: number | null; smoothed_label?: string; smoothed_confidence?: number; command?: string | null };
 
 /** BrainFlow board ids for the boards students are most likely to have. */
@@ -34,6 +39,7 @@ export type LiveStartOptions = {
   mac_address?: string;
   channels?: number[];
   stream_name?: string;
+  decoder?: LiveDecoder;
 };
 
 export const live = {

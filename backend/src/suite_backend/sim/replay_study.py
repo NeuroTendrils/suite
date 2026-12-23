@@ -42,12 +42,12 @@ def add_clenches(src, clench_s=0.6, emg_uv=7.0, seed=0):
 
 
 def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refractory=20, gate_cooldown_s=2.5,
-               clench_switch=False, engage_s=4.0, emg_uv=30.0):
+               clench_switch=False, engage_s=4.0, emg_uv=30.0, window_s=2.0):
     cal_paths, test_paths = paths[:-1], paths[-1:]
     clock = FakeClock()
     src = ReplaySource.eegmmidb(cal_paths, clock=clock)
-    sess = LiveSession(src, clock=clock, decoder=decoder, buffer_s=60.0,
-                       intent=IntentFilter(threshold=threshold, dwell=dwell, refractory=refractory))
+    filt = IntentFilter(threshold=threshold, dwell=dwell, refractory=refractory)
+    sess = LiveSession(src, clock=clock, decoder=decoder, buffer_s=60.0, window_s=window_s, intent=filt)
     step = 1.0 / rate_hz
     for lab, a, b in src.cue_times():
         if lab == "rest":
@@ -79,6 +79,8 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
     moves = {"correct": 0, "wrong": 0, "rest": 0}
     last_move = -1e9
     rest_s = 0.0
+    cues = [(lab, a, b) for lab, a, b in test.cue_times() if lab != "rest"]
+    first_hit: dict[int, float] = {}
     while not test.finished:
         clock2.t += step
         out = sess.predict()
@@ -100,7 +102,13 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
         if cmd and clock2.t - last_move >= gate_cooldown_s:
             last_move = clock2.t
             moves["rest" if truth == "rest" else ("correct" if cmd == truth else "wrong")] += 1
-    return {"cv_accuracy": cal["cv_accuracy"], "online_window_accuracy": correct / max(1, total),
+            if cmd == truth:
+                k = next((i for i, (_l, a, b) in enumerate(cues) if a <= clock2.t <= b), None)
+                if k is not None and k not in first_hit:
+                    first_hit[k] = clock2.t - cues[k][1]
+    lat = list(first_hit.values())
+    return {"intent_latency_s": float(np.median(lat)) if lat else None,
+            "cues_reached": len(lat) / max(1, len(cues)), "cv_accuracy": cal["cv_accuracy"], "online_window_accuracy": correct / max(1, total),
             "arm_moves_correct": moves["correct"], "arm_moves_wrong_hand": moves["wrong"],
             "arm_moves_per_min_rest": moves["rest"] / max(1e-9, rest_s / 60.0),
             "arm_move_precision": moves["correct"] / sum(moves.values()) if sum(moves.values()) else None,
@@ -165,7 +173,7 @@ def main(argv=None):
             r = run_person(paths, decoder=a.decoder, clench_switch=a.clench_switch, emg_uv=a.emg_uv); r["subject"] = s; rows.append(r)
             print(json.dumps(r))
     keys = ["cv_accuracy", "online_window_accuracy", "arm_moves_per_min_rest", "arm_move_precision",
-            "false_engages_per_min_rest", "intended_moves_per_min_imagery"]
+            "false_engages_per_min_rest", "intended_moves_per_min_imagery", "intent_latency_s", "cues_reached"]
     def stat(k):
         v = [r[k] for r in rows if r[k] is not None]
         return {"median": float(np.median(v)), "q1": float(np.percentile(v, 25)), "q3": float(np.percentile(v, 75)),

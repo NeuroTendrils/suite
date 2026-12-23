@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Field } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { robot } from "../../lib/robot";
-import { BRAINFLOW_BOARDS, calibrationPlan, live, type LiveKind, type LiveStatus } from "../../lib/live";
+import { BRAINFLOW_BOARDS, calibrationPlan, live, type LiveDecoder, type LiveKind, type LiveStatus } from "../../lib/live";
 
 const CLASSES = ["left_hand", "right_hand"];
 const CLASS_TEXT: Record<string, string> = { left_hand: "Imagine squeezing your LEFT hand", right_hand: "Imagine squeezing your RIGHT hand" };
@@ -21,6 +21,8 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
   const [port, setPort] = useState("");
   const [mac, setMac] = useState("");
   const [streamName, setStreamName] = useState("");
+  const [decoder, setDecoder] = useState<LiveDecoder>("population");
+  const [aligning, setAligning] = useState<{ n: number; of: number } | null>(null);
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,9 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
     const id = window.setInterval(async () => {
       try {
         const p = await live.predict();
+        if (!p.ready && p.aligning != null) setAligning({ n: p.aligning, of: p.aligning_needed ?? 10 });
         if (p.ready) {
+          setAligning(null);
           setLastMs(p.decode_ms);
           setAgeMs(p.sample_age_ms ?? null);
           if (p.sample_age_ms == null || p.sample_age_ms < STALE_MS) {
@@ -87,6 +91,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
       serial_port: port,
       mac_address: mac,
       stream_name: streamName || undefined,
+      decoder,
     });
     setStatus(s);
   });
@@ -156,6 +161,13 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
                 <input value={streamName} onChange={(e) => setStreamName(e.target.value)} />
               </Field>
             )}
+            <Field label="Decoder" hint={decoder === "population" ? "Needs C3, Cz and C4. Learns your signal from about a minute of EEG, no cues." : "You do a cued calibration first."}>
+              <select value={decoder} onChange={(e) => setDecoder(e.target.value as LiveDecoder)}>
+                <option value="population">Ready now (trained on 105 people)</option>
+                <option value="csp">Calibrate for me (CSP)</option>
+                <option value="bandpower">Calibrate for me (band power)</option>
+              </select>
+            </Field>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void connect()}>
               {busy ? "Connecting…" : "Connect headset"}
             </button>
@@ -169,7 +181,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
         <>
           <p role="status">
             <Badge tone="ok">{status.kind}</Badge> {status.channels.join(", ")} at {status.sfreq} Hz ·{" "}
-            {status.trained ? <>model trained{status.cv_accuracy != null && <> · calibration accuracy {pct(status.cv_accuracy)}</>}</> : "not calibrated yet"}
+            {status.decoder === "population" ? <>ready-now model{status.cv_accuracy != null && <> · {pct(status.cv_accuracy)} on people it never saw</>}</> : status.trained ? <>model trained{status.cv_accuracy != null && <> · calibration accuracy {pct(status.cv_accuracy)}</>}</> : "not calibrated yet"}
             {lastMs != null && <> · decode {lastMs.toFixed(1)} ms</>}
             {ageMs != null && <> · signal age {ageMs.toFixed(0)} ms</>}
           </p>
@@ -177,7 +189,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             <Field label={`Calibration trials per class: ${reps}`} hint={`About ${Math.round((reps * 2 * (CUE_MS + REST_MS)) / 60000)} min. Sit still, eyes open.`}>
               <input type="range" min={4} max={30} value={reps} onChange={(e) => setReps(Number(e.target.value))} />
             </Field>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void calibrate()}>Calibrate</button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void calibrate()}>{status.decoder === "population" ? "Fine-tune (optional)" : "Calibrate"}</button>
             <button type="button" className="btn" disabled={busy || !status.trained} onClick={() => setDecoding(!decoding)}>
               {decoding ? "Stop decoding" : "Start decoding"}
             </button>
@@ -189,7 +201,8 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
               <span className="help">Trial {cue.i + 1} of {cue.n}</span>
             </div>
           )}
-          {decoding && <p className="help" role="status">Decoding the last 2 s of EEG every {POLL_MS} ms. The safety gate below still decides every movement.</p>}
+          {decoding && aligning && <p className="help" role="status">Learning your signal: {aligning.n} of {aligning.of} windows. Relax and keep still.</p>}
+          {decoding && !aligning && <p className="help" role="status">Decoding the last {status.decoder === "population" ? 3 : 2} s of EEG every {POLL_MS} ms. The safety gate below still decides every movement.</p>}
         </>
       )}
       {error && <p className="inline-error" role="alert">{error}</p>}

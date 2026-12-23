@@ -7,6 +7,8 @@ import numpy as np
 from suite_backend.live.decoder import BandPowerDecoder, CspLdaDecoder, IntentFilter
 from suite_backend.live.sources import LiveSource
 
+DECODERS = ("bandpower", "csp", "population")
+
 
 class LiveSession:
     """Ring buffer + calibration + decoding around one live source."""
@@ -19,12 +21,28 @@ class LiveSession:
         self.sfreq = source.sfreq
         self.n_ch = len(source.channel_names)
         self.buf = np.zeros((self.n_ch, int(buffer_s * self.sfreq)))
+        self._head = 0                # ring buffer: next write position; no copying of old samples per pull
         self.filled = 0
         self.total = 0
-        if decoder not in ("bandpower", "csp"):
+        if decoder not in DECODERS:
             raise ValueError(f"unknown decoder {decoder!r}")
         self.decoder_kind = decoder
-        self.decoder = (CspLdaDecoder if decoder == "csp" else BandPowerDecoder)(self.sfreq, window_s)
+        if decoder == "population":
+            from suite_backend.live.transfer import AlignedPopulationDecoder
+            self.decoder = AlignedPopulationDecoder(self.sfreq, max(window_s, 3.0))
+            names = [c.lower() for c in source.channel_names]
+            want = [c.lower() for c in self.decoder.channels]
+            if all(c in names for c in want):
+                self._pick = [names.index(c) for c in want]
+            elif self.n_ch == len(want):
+                self._pick = list(range(self.n_ch))   # unnamed 3-channel device: assume C3, Cz, C4 order
+            else:
+                raise ValueError(f"the ready-now decoder needs channels {self.decoder.channels}; got {source.channel_names}")
+        else:
+            self.decoder = (CspLdaDecoder if decoder == "csp" else BandPowerDecoder)(self.sfreq, window_s)
+        self._observed_at = 0
+        if decoder != "population":
+            self._pick = None
         self.intent = intent or IntentFilter()
         self.switch = switch          # optional ClenchSwitch: commands only pass while it is engaged
         self.cal_windows: list[np.ndarray] = []
@@ -41,19 +59,33 @@ class LiveSession:
         n = x.shape[1]
         if n == 0:
             return 0
-        if n >= self.buf.shape[1]:
-            self.buf[:] = x[:, -self.buf.shape[1]:]
+        size = self.buf.shape[1]
+        if n >= size:
+            self.buf[:] = x[:, -size:]
+            self._head = 0
         else:
-            self.buf = np.roll(self.buf, -n, axis=1)
-            self.buf[:, -n:] = x
+            end = self._head + n
+            if end <= size:
+                self.buf[:, self._head:end] = x
+            else:
+                k = size - self._head
+                self.buf[:, self._head:] = x[:, :k]
+                self.buf[:, :n - k] = x[:, k:]
+            self._head = end % size
         self.filled = min(self.buf.shape[1], self.filled + n)
         self.total += n
         return n
 
+    def _view(self, w: np.ndarray) -> np.ndarray:
+        return w if self._pick is None else w[self._pick]
+
     def latest(self, n: int) -> np.ndarray | None:
         if self.filled < n:
             return None
-        return self.buf[:, -n:].copy()
+        a = self._head - n
+        if a >= 0:
+            return self.buf[:, a:self._head].copy()
+        return np.concatenate([self.buf[:, a:], self.buf[:, :self._head]], axis=1)
 
     # -- calibration: cue on (label) ... cue off
     def cue_start(self, label: str) -> None:
@@ -87,7 +119,7 @@ class LiveSession:
 
     def train(self) -> dict:
         self.intent.reset()
-        res = self.decoder.fit(self.cal_windows, self.cal_labels)
+        res = self.decoder.fit([self._view(w) for w in self.cal_windows], self.cal_labels)
         if self.switch is not None and self.switch.baseline is None:
             res["switch"] = self.switch.calibrate(self.cal_windows)
         res["decoder"] = self.decoder_kind
@@ -99,7 +131,15 @@ class LiveSession:
         w = self.latest(self.decoder.window_n)
         if w is None:
             return {"ready": False, "buffered_s": self.filled / self.sfreq}
-        out = self.decoder.predict(w)
+        if hasattr(self.decoder, "observe"):
+            # calibration-free decoder: learn this person's mean covariance from non-overlapping unlabelled windows
+            if self.total - self._observed_at >= self.decoder.window_n:
+                self.decoder.observe(self._view(w))
+                self._observed_at = self.total
+            if not self.decoder.aligned:
+                return {"ready": False, "buffered_s": self.filled / self.sfreq, "aligning": len(self.decoder._logs),
+                        "aligning_needed": self.decoder.min_align}
+        out = self.decoder.predict(self._view(w))
         out.update(self.intent.update(out["proba"]))
         if self.switch is not None:
             sw = self.switch.update(w, self.clock())
@@ -126,7 +166,7 @@ class LiveSession:
                 "buffered_s": self.filled / self.sfreq, "samples_total": self.total,
                 "calibration": {c: self.cal_labels.count(c) for c in sorted(set(self.cal_labels))},
                 "trained": bool(self.decoder.classes), "cv_accuracy": self.decoder.cv_accuracy,
-                "decoder": self.decoder_kind,
+                "decoder": self.decoder_kind, "aligned": getattr(self.decoder, "aligned", True),
                 "cue": self._trial[0] if self._trial else None}
 
     def stop(self) -> None:

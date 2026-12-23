@@ -35,7 +35,7 @@ class LiveStartParams(BaseModel):
     units: Literal["uV", "V"] = "uV"
     seed: int = 0
     window_s: float = 2.0
-    decoder: Literal["bandpower", "csp"] = "bandpower"
+    decoder: Literal["bandpower", "csp", "population"] = "bandpower"
     smoothing: float = 0.4
     dwell: int = 3
     intent_threshold: float = 0.7
