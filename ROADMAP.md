@@ -120,4 +120,4 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 - [ ] 97. Public roadmap board (GitHub Projects)
 - [ ] 98. Good-first-issue labels for chapter students
 - [ ] 99. Annual impact report
-- [ ] 100. v1.0 release (MIT license added): signed installers, docs, measured latency, real-user pilot
+- [ ] 100. v1.0 release (license agreed by all contributors): signed installers, docs, measured latency, real-user pilot
