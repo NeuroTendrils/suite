@@ -33,7 +33,7 @@ With **no labelled trials at all**, the population model (62.6%) beats each pers
 calibration trial (58.6%; p = 0.018). Aligning on only the first 10 unlabelled windows, which is what the app does,
 gives 61.4% offline and 62.0% in `train_population`'s own check, still no worse than full calibration (p = 0.16).
 Without alignment the pooled model gets 59.5%, so alignment is what makes pooling work. Per-person numbers:
-`neurotendrils_calibration_transfer_per_person.csv` in the papers data folder.
+`docs/results/neurotendrils_calibration_transfer_per_person.csv`, checked by `backend/tests/test_headline_numbers.py`.
 
 Limits: this is replayed public EEG, not a live user; EEGMMIDB is one lab's 64-channel gel cap reduced to three
 channels, and a consumer headset will differ; 62% is still far from reliable control, which is why the clench
