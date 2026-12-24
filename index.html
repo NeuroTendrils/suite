@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NeuroTendrils: a brain-controlled arm that waits until it is sure</title>
+<meta name="description" content="Try the NeuroTendrils safety gate in your browser: a simulated headset, a decoder and a robot arm that only moves when the decoder is confident.">
+<meta name="theme-color" content="#0b0e12">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <img class="poster" src="poster.jpg" alt="">
+  <canvas class="scene" aria-hidden="true"></canvas>
+  <main class="panel">
+    <p class="kicker">NeuroTendrils · Try it</p>
+    <h1>An arm that waits until it’s sure</h1>
+    <p class="lede">Pick what the simulated person is imagining. The decoder guesses four times a second. The safety gate lets the arm move only after three confident guesses in a row.</p>
+
+    <section class="card" aria-labelledby="h-imag">
+      <h2 id="h-imag">The person imagines</h2>
+      <div class="seg" id="intent" role="group" aria-label="Imagined movement">
+        <button data-v="left" aria-pressed="false">Left hand</button><button data-v="rest" aria-pressed="true">Resting</button><button data-v="right" aria-pressed="false">Right hand</button>
+      </div>
+      <canvas class="plot" id="eeg" role="img" aria-label="Simulated EEG over the left, middle and right motor cortex"></canvas>
+      <p class="note">Simulated EEG. When a hand is imagined, the 10 Hz rhythm weakens over the opposite side of the head.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-dec">
+      <h2 id="h-dec">Decoder</h2>
+      <div class="row" style="justify-content:space-between"><span class="big" id="cls" style="font-size:30px">Rest</span><span class="tag">confidence <b id="confv">0.00</b></span></div>
+      <div class="meter"><i id="confBar" style="width:0"></i><b id="thrMark"></b></div>
+      <label class="note" for="thr">Confidence needed: <b id="thrv">0.70</b></label>
+      <input id="thr" type="range" min="40" max="95" value="70">
+    </section>
+
+    <section class="card" aria-labelledby="h-gate">
+      <h2 id="h-gate">Safety gate</h2>
+      <div class="seg" id="gate" role="group" aria-label="Safety gate">
+        <button data-v="on" aria-pressed="true">On</button><button data-v="off" aria-pressed="false">Off</button>
+      </div>
+      <p class="note" id="gateState" aria-live="polite">Ready</p>
+      <div class="stats">
+        <div class="stat"><b id="sent">0</b>moves sent</div>
+        <div class="stat"><b id="blocked">0</b>unsure guesses held back</div>
+        <div class="stat"><b id="wrongRate">0.0</b>wrong moves per minute</div>
+      </div>
+      <p class="note">Leave it on <b>Resting</b> and switch the gate off: the arm starts moving on its own. That is the problem the gate solves.</p>
+    </section>
+
+    <section class="card" aria-labelledby="h-meas">
+      <h2 id="h-meas">Measured, not simulated</h2>
+      <p class="note"><b style="color:var(--ink)">62.6%</b> three-class accuracy with no calibration, tested on 105 people from a public dataset (3 channels, offline). A person’s own decoder trained on all their trials: 58.6%.</p>
+      <p class="note"><b style="color:var(--ink)">4.7 ms</b> median from EEG sample to the arm’s safety gate, on a simulated headset. It has not yet run on real hardware.</p>
+    </section>
+
+    <div class="foot"><a href="https://github.com/NeuroTendrils/suite">Source code</a><span>Everything on this page runs in your browser.</span></div>
+  </main>
+</div>
+<script src="app.js" defer></script>
+</body>
+</html>
