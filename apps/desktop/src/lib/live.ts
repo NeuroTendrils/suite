@@ -16,7 +16,8 @@ export type LiveStatus = {
   decoder?: LiveDecoder;
   /** False while the ready-now decoder is still learning this person's signal from unlabelled EEG. */
   aligned?: boolean;
-  /** Windows held back as blinks, jaw clenches or loose electrodes; null when rejection is off. */
+  /** Windows held back as blinks, movement or loose electrodes; null when rejection is off. A deliberate jaw clench
+   *  for the clench switch is a control, never counted here. */
   artifacts_rejected?: number | null;
 };
 /** "population": ready-now model trained on 105 people (C3/Cz/C4), aligned to you from a minute of unlabelled EEG.

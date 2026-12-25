@@ -37,10 +37,13 @@ pip install -e '.[live]'   # brainflow + pylsl
    are fewer than two cues per class, and `cv_scheme` then says `"window"`.
 4. **Artifact rejection**: calibration windows whose peak-to-peak amplitude on any channel is more
    than 4× that channel's median are dropped before training (`rejected_windows`). While
-   decoding, the same rule runs against your recent clean windows: a blink, jaw clench or loose
+   decoding, the same rule runs against your recent clean windows: a blink, movement or loose
    electrode returns `artifact: true`, never reaches the decoder, and resets any dwell in
-   progress, so it cannot fire a command. Turn it off with `artifact_rejection: false` in
-   `live.start`.
+   progress, so it cannot fire a command. With the clench switch on, the switch sees every window
+   first, and a window at clench level is treated as the deliberate control it is: it arms the arm
+   exactly as before and is never counted as an artifact. Turn rejection off with
+   `artifact_rejection: false` in `live.start`. The simulation studies run with it off, so their
+   published numbers are unchanged.
 5. **Start decoding**: every 500 ms the last 2 s of EEG is classified. The prediction goes
    through the gate (confidence, mapping, agreement, cooldown); the Rust driver re-checks
    confidence and cooldown before any motion.

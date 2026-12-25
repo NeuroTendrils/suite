@@ -171,18 +171,25 @@ class LiveSession:
             if not self.decoder.aligned:
                 return {"ready": False, "buffered_s": self.filled / self.sfreq, "aligning": len(self.decoder._logs),
                         "aligning_needed": self.decoder.min_align}
-        if self.artifacts is not None and self.artifacts.check(w):
-            # an artifact never reaches the decoder or the intent filter, and it breaks any dwell in progress
+        # the clench switch sees every window first: a jaw clench is how the wearer arms the robot, so a window at
+        # clench level is a deliberate control and goes through exactly as before, never counted as an artifact
+        sw = self.switch.update(w, self.clock()) if self.switch is not None else None
+        deliberate = sw is not None and sw["on"]
+        if self.artifacts is not None and not deliberate and self.artifacts.check(w):
+            # a blink, movement or loose electrode never reaches the decoder or the intent filter, and it breaks
+            # any dwell in progress
             self.intent._label, self.intent._count = None, 0
-            return {"ready": True, "artifact": True, "command": None, "label": None, "confidence": None,
-                    "proba": [], "dwell": 0, "decode_ms": (self.clock() - t0) * 1000.0,
-                    "samples_total": self.total, "sample_age_ms": self.sample_age_ms(),
-                    "artifacts_rejected": self.artifacts.rejected}
+            out = {"ready": True, "artifact": True, "command": None, "label": None, "confidence": None,
+                   "proba": [], "dwell": 0, "decode_ms": (self.clock() - t0) * 1000.0,
+                   "samples_total": self.total, "sample_age_ms": self.sample_age_ms(),
+                   "artifacts_rejected": self.artifacts.rejected}
+            if sw is not None:
+                out["engaged"], out["clench"] = sw["engaged"], sw["clench"]
+            return out
         out = self.decoder.predict(self._view(w))
         out.update(self.intent.update(out["proba"]))
         out["artifact"] = False
-        if self.switch is not None:
-            sw = self.switch.update(w, self.clock())
+        if sw is not None:
             out["engaged"], out["clench"] = sw["engaged"], sw["clench"]
             if out.get("command") and not sw["engaged"]:
                 out["blocked_command"], out["command"] = out["command"], None

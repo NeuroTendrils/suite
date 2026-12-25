@@ -136,3 +136,40 @@ def test_live_start_accepts_riemann_and_artifact_switch():
         assert out["decoder"] == "riemann" and out["artifacts_rejected"] is None
     finally:
         live_cmds.live_stop(live_cmds.Empty(), None)
+
+
+def test_a_deliberate_jaw_clench_still_arms_the_robot():
+    # The clench switch is how the wearer arms the arm. A clench is huge on every channel, but it must reach the
+    # switch and must not be thrown away as an artifact; a blink-sized spike with no clench power still is.
+    from suite_backend.live.decoder import IntentFilter
+    from suite_backend.live.switch import ClenchSwitch
+
+    clock = FakeClock()
+    src = SimulatedSource(seed=1, _clock=clock)
+    s = LiveSession(src, clock=clock, switch=ClenchSwitch(src.sfreq, engage_s=4.0), intent=IntentFilter(dwell=1))
+    for _ in range(8):
+        for label in ("left_hand", "right_hand"):
+            s.cue_start(label)
+            clock.t += 4.0
+            s.cue_end()
+            clock.t += 1.0
+    s.train()
+    assert s.artifacts.ready
+    rng = np.random.default_rng(0)
+    clock.t += 1.0
+    s.predict()
+    n = int(0.5 * src.sfreq)
+    emg = rng.normal(0, 150.0, (s.n_ch, n))          # broadband muscle burst, far over 4x the usual amplitude
+    s.buf[:, np.arange(s._head - n, s._head) % s.buf.shape[1]] += emg   # the newest half second of the ring buffer
+    outs = [s.predict(), s.predict()]                # the switch needs two checks in a row
+    assert not any(o["artifact"] for o in outs), "a clench is a control, not an artifact"
+    assert any(o["clench"] for o in outs) and outs[-1]["engaged"]
+    assert s.status()["artifacts_rejected"] == 0
+
+
+def test_sim_studies_run_without_artifact_rejection():
+    import inspect
+
+    from suite_backend.sim import replay_study, study
+
+    assert "artifacts=False" in inspect.getsource(study) and "artifacts=False" in inspect.getsource(replay_study)

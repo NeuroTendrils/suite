@@ -56,7 +56,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             // Feeds the arm's watchdog; it disarms if these stop while motion is enabled.
             void robot.liveHeartbeat().catch(() => {});
           }
-          // A blink, clench or loose electrode: nothing reaches the gate until the signal is clean again.
+          // A blink, movement or loose electrode: nothing reaches the gate until the signal is clean again.
           setArtifact(!!p.artifact);
           if (p.artifact) return;
           // Smoothed probabilities (backend EMA) feed the same agreement gate as other sources.
@@ -207,7 +207,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             </div>
           )}
           {decoding && aligning && <p className="help" role="status">Learning your signal: {aligning.n} of {aligning.of} windows. Relax and keep still.</p>}
-          {decoding && artifact && <p className="help" role="status">Paused: that looked like a blink, jaw clench or loose electrode. Decoding resumes when the signal is clean.</p>}
+          {decoding && artifact && <p className="help" role="status">Paused: that looked like a blink, a movement or a loose electrode. Decoding resumes when the signal is clean.</p>}
           {decoding && !aligning && !artifact && <p className="help" role="status">Decoding the last {status.decoder === "population" ? 3 : 2} s of EEG every {POLL_MS} ms. The safety gate below still decides every movement.</p>}
         </>
       )}

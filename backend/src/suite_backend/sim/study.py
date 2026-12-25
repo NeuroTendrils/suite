@@ -43,7 +43,8 @@ def run_person(subject: Subject, cal_trials: int = 20, cue_s: float = 4.0, onlin
     from ..live.switch import ClenchSwitch
     sw = ClenchSwitch(160.0, engage_s=engage_s) if clench_switch else None
     sess = LiveSession(src, clock=clock, decoder=decoder, intent=IntentFilter(threshold=threshold, dwell=dwell,
-                                                                            refractory=refractory), switch=sw)
+                                                                            refractory=refractory), switch=sw,
+                       artifacts=False)   # keeps the published simulation numbers reproducible
     step = 1.0 / rate_hz
 
     def advance(sec):
