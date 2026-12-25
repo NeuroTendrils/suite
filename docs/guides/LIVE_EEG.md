@@ -25,9 +25,26 @@ pip install -e '.[live]'   # brainflow + pylsl
 1. BCI Lab → *2 · EEG input* → **Live EEG** → choose the source → **Connect headset**.
 2. **Calibrate**: the screen cues "left hand" / "right hand" imagery (4 s each, 2 s rest,
    alternating order). Windows of 2 s, starting 0.5 s after each cue, are labelled.
-3. The backend trains shrinkage LDA on log mu (8–13 Hz) and beta (13–30 Hz) power per channel
-   and reports cross-validated calibration accuracy.
-4. **Start decoding**: every 500 ms the last 2 s of EEG is classified. The prediction goes
+3. The backend trains the chosen decoder and reports cross-validated calibration accuracy:
+   - **band power**: shrinkage LDA on log mu (8–13 Hz) and beta (13–30 Hz) power per channel;
+   - **CSP**: common spatial patterns on 8–30 Hz, then shrinkage LDA;
+   - **Riemannian**: mu and beta band covariances mapped to the tangent space at your own mean
+     covariance, then shrinkage LDA. Least sensitive to drift and headset scale.
+
+   Windows from one cue overlap by half, so the accuracy holds out **whole cues** (stratified
+   group k-fold; `cv_scheme: "trial"` in `live.train`). Splitting overlapping windows across folds
+   inflates the score, which is the LeakCheck rule. Window-level folds are used only when there
+   are fewer than two cues per class, and `cv_scheme` then says `"window"`.
+4. **Artifact rejection**: calibration windows whose peak-to-peak amplitude on any channel is more
+   than 4× that channel's median are dropped before training (`rejected_windows`). While
+   decoding, the same rule runs against your recent clean windows: a blink, movement or loose
+   electrode returns `artifact: true`, never reaches the decoder, and resets any dwell in
+   progress, so it cannot fire a command. With the clench switch on, the switch sees every window
+   first, and a window at clench level is treated as the deliberate control it is: it arms the arm
+   exactly as before and is never counted as an artifact. Turn rejection off with
+   `artifact_rejection: false` in `live.start`. The simulation studies run with it off, so their
+   published numbers are unchanged.
+5. **Start decoding**: every 500 ms the last 2 s of EEG is classified. The prediction goes
    through the gate (confidence, mapping, agreement, cooldown); the Rust driver re-checks
    confidence and cooldown before any motion.
 

@@ -5,8 +5,15 @@ so no background thread is needed in the backend. BrainFlow and pylsl are option
 dependencies (`pip install suite-backend[live]`); the simulated source needs neither.
 """
 
-from suite_backend.live.decoder import BandPowerDecoder, CspLdaDecoder, IntentFilter
+from suite_backend.live.decoder import (
+           ArtifactGate,
+           BandPowerDecoder,
+           CspLdaDecoder,
+           IntentFilter,
+           RiemannDecoder,
+)
 from suite_backend.live.session import LiveSession
 from suite_backend.live.sources import available_sources, make_source
 
-__all__ = ["BandPowerDecoder", "CspLdaDecoder", "IntentFilter", "LiveSession", "available_sources", "make_source"]
+__all__ = ["ArtifactGate", "BandPowerDecoder", "CspLdaDecoder", "IntentFilter", "LiveSession", "RiemannDecoder",
+           "available_sources", "make_source"]

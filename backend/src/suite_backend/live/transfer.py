@@ -111,7 +111,8 @@ class AlignedPopulationDecoder:
         return tangent(band_covariances(window[:, -self.window_n:], self.sfreq), self.ref)[0]
 
     # --- optional labelled trials ---------------------------------------------------------------------
-    def fit(self, windows: list[np.ndarray], labels: list[str]) -> dict:
+    def fit(self, windows: list[np.ndarray], labels: list[str], groups=None) -> dict:
+        del groups   # the population model's accuracy is leave-one-person-out, fixed at training time
         for w in windows:
             self.observe(w)
         X = np.stack([self.features(w) for w in windows])

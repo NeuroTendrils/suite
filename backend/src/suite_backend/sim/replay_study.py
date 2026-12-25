@@ -47,7 +47,8 @@ def run_person(paths, decoder="csp", rate_hz=10.0, threshold=0.7, dwell=3, refra
     clock = FakeClock()
     src = ReplaySource.eegmmidb(cal_paths, clock=clock)
     filt = IntentFilter(threshold=threshold, dwell=dwell, refractory=refractory)
-    sess = LiveSession(src, clock=clock, decoder=decoder, buffer_s=60.0, window_s=window_s, intent=filt)
+    sess = LiveSession(src, clock=clock, decoder=decoder, buffer_s=60.0, window_s=window_s, intent=filt,
+                       artifacts=False)   # keeps the published replay numbers reproducible
     step = 1.0 / rate_hz
     for lab, a, b in src.cue_times():
         if lab == "rest":

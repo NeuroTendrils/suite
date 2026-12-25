@@ -42,7 +42,8 @@ class ClenchSwitch:
         return {"baseline": self.baseline, "spread": self.spread}
 
     def update(self, window: np.ndarray, now: float) -> dict:
-        """Feed the newest samples; returns {'clench': onset detected now, 'engaged': listening for a command}."""
+        """Feed the newest samples; returns {'clench': onset detected now, 'engaged': listening for a command,
+        'on': this window is at clench level (a deliberate control, not an artifact)}."""
         v = hf_power(window[:, -self.win_n:], self.sfreq)
         if self.baseline is None:
             self.baseline = v
@@ -56,7 +57,7 @@ class ClenchSwitch:
             self.baseline += self.adapt * (v - self.baseline)
         if onset:
             self.engaged_until = now + self.engage_s
-        return {"clench": onset, "engaged": now < self.engaged_until, "hf": v}
+        return {"clench": onset, "engaged": now < self.engaged_until, "hf": v, "on": bool(on)}
 
     def consume(self) -> None:
         """A command fired: stop listening until the next clench."""

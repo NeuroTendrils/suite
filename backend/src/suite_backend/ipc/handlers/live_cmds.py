@@ -35,7 +35,8 @@ class LiveStartParams(BaseModel):
     units: Literal["uV", "V"] = "uV"
     seed: int = 0
     window_s: float = 2.0
-    decoder: Literal["bandpower", "csp", "population"] = "bandpower"
+    decoder: Literal["bandpower", "csp", "riemann", "population"] = "bandpower"
+    artifact_rejection: bool = True
     smoothing: float = 0.4
     dwell: int = 3
     intent_threshold: float = 0.7
@@ -58,10 +59,10 @@ def live_start(params: LiveStartParams, ctx: AppContext) -> dict:
         _SESSION["s"].stop()
         _SESSION["s"] = None
     opts = params.model_dump(exclude={"kind", "window_s", "decoder", "smoothing", "dwell",
-                                      "intent_threshold"})
+                                      "intent_threshold", "artifact_rejection"})
     intent = IntentFilter(alpha=params.smoothing, threshold=params.intent_threshold, dwell=params.dwell)
     _SESSION["s"] = LiveSession(make_source(params.kind, **opts), window_s=params.window_s,
-                                decoder=params.decoder, intent=intent)
+                                decoder=params.decoder, intent=intent, artifacts=params.artifact_rejection)
     return _SESSION["s"].status()
 
 

@@ -4,10 +4,17 @@ import time
 
 import numpy as np
 
-from suite_backend.live.decoder import BandPowerDecoder, CspLdaDecoder, IntentFilter
+from suite_backend.live.decoder import (
+    ArtifactGate,
+    BandPowerDecoder,
+    CspLdaDecoder,
+    IntentFilter,
+    RiemannDecoder,
+)
 from suite_backend.live.sources import LiveSource
 
-DECODERS = ("bandpower", "csp", "population")
+DECODERS = ("bandpower", "csp", "riemann", "population")
+_CALIBRATED = {"bandpower": BandPowerDecoder, "csp": CspLdaDecoder, "riemann": RiemannDecoder}
 
 
 class LiveSession:
@@ -15,7 +22,8 @@ class LiveSession:
 
     def __init__(self, source: LiveSource, buffer_s: float = 30.0, window_s: float = 2.0,
                  clock=time.monotonic, decoder: str = "bandpower",
-                 intent: IntentFilter | None = None, switch=None) -> None:
+                 intent: IntentFilter | None = None, switch=None,
+                 artifacts: ArtifactGate | None | bool = True) -> None:
         self.source = source
         self.clock = clock
         self.sfreq = source.sfreq
@@ -39,14 +47,18 @@ class LiveSession:
             else:
                 raise ValueError(f"the ready-now decoder needs channels {self.decoder.channels}; got {source.channel_names}")
         else:
-            self.decoder = (CspLdaDecoder if decoder == "csp" else BandPowerDecoder)(self.sfreq, window_s)
+            self.decoder = _CALIBRATED[decoder](self.sfreq, window_s)
         self._observed_at = 0
         if decoder != "population":
             self._pick = None
         self.intent = intent or IntentFilter()
         self.switch = switch          # optional ClenchSwitch: commands only pass while it is engaged
+        # blink/jaw/loose-electrode windows are held back from decoding (pass artifacts=False to turn off)
+        self.artifacts = ArtifactGate() if artifacts is True else (artifacts or None)
         self.cal_windows: list[np.ndarray] = []
         self.cal_labels: list[str] = []
+        self.cal_trials: list[int] = []   # which cue each window came from, for whole-trial cross-validation
+        self._n_trials = 0
         self._trial: tuple[str, int] | None = None
         self.started_at = clock()
         self.last_pull_at: float | None = None
@@ -108,18 +120,38 @@ class LiveSession:
             raise ValueError(f"cue too short: {n} samples, need {w}")
         seg = self.latest(min(n, self.filled))
         assert seg is not None
-        # Non-overlapping windows from the cue, skipping the first 0.5 s (reaction time).
+        # Half-overlapping windows from the cue, skipping the first 0.5 s (reaction time). They all carry the
+        # cue's trial id, so cross-validation holds out whole cues and overlap can't leak across folds.
         skip = int(0.5 * self.sfreq)
         added = 0
         for s in range(skip, seg.shape[1] - w + 1, w // 2):
             self.cal_windows.append(seg[:, s:s + w])
             self.cal_labels.append(label)
+            self.cal_trials.append(self._n_trials)
             added += 1
+        self._n_trials += 1
         return {"label": label, "windows": added, "total": len(self.cal_labels)}
 
     def train(self) -> dict:
         self.intent.reset()
-        res = self.decoder.fit([self._view(w) for w in self.cal_windows], self.cal_labels)
+        wins, labels = self.cal_windows, self.cal_labels
+        known = len(self.cal_trials) == len(wins)   # windows added outside cue_end carry no trial id
+        trials = self.cal_trials if known else [-1] * len(wins)
+        rejected = 0
+        if self.artifacts is not None and len(wins) >= 2 * self.artifacts.min_windows:
+            # judge calibration windows against the calibration's own amplitude, then keep the clean ones
+            amps = np.stack([ArtifactGate._amp(w) for w in wins])
+            thr = self.artifacts.k * np.median(amps, axis=0)
+            keep = [i for i in range(len(wins)) if not np.any(amps[i] > thr)]
+            if len({labels[i] for i in keep}) == len(set(labels)):
+                rejected = len(wins) - len(keep)
+                wins = [wins[i] for i in keep]
+                labels = [labels[i] for i in keep]
+                trials = [trials[i] for i in keep]
+            for w in wins:
+                self.artifacts.check(w)
+        res = self.decoder.fit([self._view(w) for w in wins], labels, groups=trials if known else None)
+        res["rejected_windows"] = rejected
         if self.switch is not None and self.switch.baseline is None:
             res["switch"] = self.switch.calibrate(self.cal_windows)
         res["decoder"] = self.decoder_kind
@@ -139,10 +171,25 @@ class LiveSession:
             if not self.decoder.aligned:
                 return {"ready": False, "buffered_s": self.filled / self.sfreq, "aligning": len(self.decoder._logs),
                         "aligning_needed": self.decoder.min_align}
+        # the clench switch sees every window first: a jaw clench is how the wearer arms the robot, so a window at
+        # clench level is a deliberate control and goes through exactly as before, never counted as an artifact
+        sw = self.switch.update(w, self.clock()) if self.switch is not None else None
+        deliberate = sw is not None and sw["on"]
+        if self.artifacts is not None and not deliberate and self.artifacts.check(w):
+            # a blink, movement or loose electrode never reaches the decoder or the intent filter, and it breaks
+            # any dwell in progress
+            self.intent._label, self.intent._count = None, 0
+            out = {"ready": True, "artifact": True, "command": None, "label": None, "confidence": None,
+                   "proba": [], "dwell": 0, "decode_ms": (self.clock() - t0) * 1000.0,
+                   "samples_total": self.total, "sample_age_ms": self.sample_age_ms(),
+                   "artifacts_rejected": self.artifacts.rejected}
+            if sw is not None:
+                out["engaged"], out["clench"] = sw["engaged"], sw["clench"]
+            return out
         out = self.decoder.predict(self._view(w))
         out.update(self.intent.update(out["proba"]))
-        if self.switch is not None:
-            sw = self.switch.update(w, self.clock())
+        out["artifact"] = False
+        if sw is not None:
             out["engaged"], out["clench"] = sw["engaged"], sw["clench"]
             if out.get("command") and not sw["engaged"]:
                 out["blocked_command"], out["command"] = out["command"], None
@@ -167,6 +214,7 @@ class LiveSession:
                 "calibration": {c: self.cal_labels.count(c) for c in sorted(set(self.cal_labels))},
                 "trained": bool(self.decoder.classes), "cv_accuracy": self.decoder.cv_accuracy,
                 "decoder": self.decoder_kind, "aligned": getattr(self.decoder, "aligned", True),
+                "artifacts_rejected": self.artifacts.rejected if self.artifacts is not None else None,
                 "cue": self._trial[0] if self._trial else None}
 
     def stop(self) -> None:
