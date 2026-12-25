@@ -15,7 +15,7 @@
   <main class="panel">
     <p class="kicker">NeuroTendrils</p>
     <h1>An arm that waits until it’s sure</h1>
-    <p class="lede">Pick what the simulated person is imagining. The decoder guesses four times a second. The safety gate lets the arm move only after three confident guesses in a row.</p>
+    <p class="lede">Pick what the simulated person is imagining. The decoder guesses four times a second. The safety gate lets the arm move only after a few confident guesses in a row (three to start; you can change it).</p>
 
     <section class="card" aria-labelledby="h-imag">
       <h2 id="h-imag">The person imagines</h2>
@@ -39,13 +39,16 @@
       <div class="seg" id="gate" role="group" aria-label="Safety gate">
         <button data-v="on" aria-pressed="true">On</button><button data-v="off" aria-pressed="false">Off</button>
       </div>
+      <p class="note" id="h-hold">Confident guesses needed in a row</p>
+      <div class="seg" id="hold" role="group" aria-labelledby="h-hold"><button data-v="1" aria-pressed="false">1</button><button data-v="3" aria-pressed="true">3</button><button data-v="5" aria-pressed="false">5</button></div>
       <p class="note" id="gateState" aria-live="polite">Ready</p>
       <div class="stats">
         <div class="stat"><b id="sent">0</b>moves sent</div>
         <div class="stat"><b id="blocked">0</b>unsure guesses held back</div>
         <div class="stat"><b id="wrongRate">0.0</b>wrong moves per minute</div>
+        <div class="stat"><b id="firstMove">n/a</b>until the first right move</div>
       </div>
-      <p class="note">Leave it on <b>Resting</b> and switch the gate off: the arm starts moving on its own. That is the problem the gate solves.</p>
+      <p class="note">Leave it on <b>Resting</b> and switch the gate off: the arm starts moving on its own. That is the problem the gate solves. Asking for more guesses in a row cuts wrong moves but makes the arm slower to start: the trade-off every BCI has to pick.</p>
     </section>
 
     <section class="card" aria-labelledby="h-meas">

@@ -49,3 +49,5 @@ canvas.plot { width:100%; height:130px; display:block; }
 .cmp-b { height:10px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
 .cmp-b i { display:block; height:100%; background:var(--ink); border-radius:99px; transition:width .3s; }
 .cmp-b i.warn { background:var(--warn); }
+.code { margin:0; padding:12px 14px; border-radius:6px; background:#0b0e12; border:1px solid var(--line); overflow-x:auto; font:400 12.5px/1.55 var(--mono, "Plex Mono", ui-monospace, monospace); color:#dfe5ea; -webkit-overflow-scrolling:touch; }
+.code code { font:inherit; white-space:pre; }
