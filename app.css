@@ -1,25 +1,27 @@
-:root { --bg:#0b0e12; --ink:#eef0f2; --dim:#9aa3ad; --line:rgba(255,255,255,.12); --panel:rgba(12,15,20,.78); --acc:#7cc4ff; --warn:#ff9d5c; --ok:#6fd39a;
-  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; }
+@font-face { font-family:"Plex"; src:url(plex-sans.woff2) format("woff2"); font-weight:400 600; font-display:swap; }
+@font-face { font-family:"Plex Mono"; src:url(plex-mono.woff2) format("woff2"); font-weight:500; font-display:swap; }
+:root { --bg:#0b0e12; --ink:#f2f4f5; --dim:#b8c0c8; --line:rgba(255,255,255,.12); --panel:rgba(12,15,20,.78); --acc:#7cc4ff; --warn:#ff9d5c; --ok:#6fd39a;
+  --serif:"Plex",system-ui,sans-serif; --sans:"Plex",system-ui,sans-serif; --mono:"Plex Mono",ui-monospace,Menlo,monospace; }
 * { box-sizing:border-box; }
-html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased; }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:16px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
 .app { position:relative; min-height:100%; }
 .scene { position:fixed; inset:0; width:100%; height:100%; display:block; }
 .poster { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; transition:opacity .8s; }
 .app.live .poster { opacity:0; pointer-events:none; }
 .panel { position:relative; z-index:2; width:min(440px, 100%); min-height:100vh; padding:max(28px, env(safe-area-inset-top)) 28px max(28px, env(safe-area-inset-bottom));
   background:linear-gradient(90deg, rgba(8,10,14,.92) 0%, rgba(8,10,14,.82) 75%, rgba(8,10,14,0) 100%); display:flex; flex-direction:column; gap:18px; }
-.kicker { font:600 11px var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--acc); margin:0; }
-h1 { font:600 40px/1.02 var(--serif); margin:0; letter-spacing:-.01em; text-wrap:balance; }
-.lede { margin:0; color:#cfd5db; font-size:15.5px; }
-.card { border:1px solid var(--line); border-radius:14px; padding:16px; background:rgba(255,255,255,.03); display:grid; gap:12px; }
-.card h2 { margin:0; font:600 13px var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
-.big { font:600 44px/1 var(--serif); font-variant-numeric:tabular-nums; }
+.kicker { font:500 13px var(--mono); color:var(--acc); margin:0; }
+h1 { font:600 34px/1.1 var(--sans); margin:0; letter-spacing:-.02em; text-wrap:balance; }
+.lede { margin:0; color:#d6dbe0; font-size:16.5px; line-height:1.55; }
+.card { border:1px solid var(--line); border-left:3px solid var(--acc); border-radius:6px; padding:16px 16px 16px 18px; background:rgba(255,255,255,.035); display:grid; gap:12px; }
+.card h2 { margin:0; font:600 17px var(--sans); color:var(--ink); }
+.big { font:500 44px/1 var(--mono); letter-spacing:-.03em; }
 .big small { font:500 14px var(--sans); color:var(--dim); margin-left:6px; }
 .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .seg { display:flex; border:1px solid var(--line); border-radius:999px; padding:3px; gap:2px; }
-.seg button { flex:1; appearance:none; border:0; background:none; color:var(--ink); font:600 13.5px var(--sans); padding:9px 12px; border-radius:999px; cursor:pointer; }
+.seg button { flex:1; appearance:none; border:0; background:none; color:var(--ink); font:600 14.5px var(--sans); padding:10px 12px; min-height:44px; border-radius:999px; cursor:pointer; }
 .seg button[aria-pressed=true] { background:var(--ink); color:#0b0e12; }
-.btn { appearance:none; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); font:600 14px var(--sans); padding:11px 16px; border-radius:999px; cursor:pointer; }
+.btn { appearance:none; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); font:600 15px var(--sans); padding:11px 18px; min-height:44px; border-radius:999px; cursor:pointer; }
 .btn.primary { background:var(--acc); color:#08111a; border-color:var(--acc); }
 .btn:focus-visible, .seg button:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
 input[type=range] { width:100%; accent-color:var(--acc); }
@@ -27,16 +29,16 @@ input[type=range] { width:100%; accent-color:var(--acc); }
 .meter i { position:absolute; inset:0 auto 0 0; background:var(--acc); border-radius:99px; transition:width .25s; }
 .meter b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ink); }
 .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.stat { font-size:12.5px; color:var(--dim); } .stat b { display:block; font:600 22px var(--serif); color:var(--ink); font-variant-numeric:tabular-nums; }
+.stat { font-size:14px; color:var(--dim); } .stat b { display:block; font:500 22px var(--mono); color:var(--ink); }
 canvas.plot { width:100%; height:130px; display:block; }
-.note { font-size:12.5px; color:var(--dim); margin:0; }
-.tag { display:inline-block; font:600 10.5px var(--sans); letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:99px; border:1px solid var(--line); color:var(--dim); }
-.foot { margin-top:auto; font-size:12px; color:var(--dim); display:flex; gap:14px; flex-wrap:wrap; }
+.note { font-size:14px; color:var(--dim); margin:0; }
+.tag { display:inline-block; font:500 12px var(--mono); padding:3px 8px; border-radius:99px; border:1px solid var(--line); color:var(--dim); }
+.foot { margin-top:auto; font-size:14px; color:var(--dim); display:flex; gap:14px; flex-wrap:wrap; }
 .foot a { color:var(--ink); }
 @media (max-width:760px) {
-  .scene, .poster { position:fixed; height:46vh; height:46svh; }
-  .panel { width:100%; min-height:0; margin-top:42vh; margin-top:42svh; padding:22px 18px max(24px, env(safe-area-inset-bottom)); border-radius:20px 20px 0 0;
+  .scene, .poster { position:fixed; height:40vh; height:40svh; }
+  .panel { width:100%; min-height:0; margin-top:36vh; margin-top:36svh; padding:22px 18px max(24px, env(safe-area-inset-bottom)); border-radius:20px 20px 0 0;
     background:rgba(9,11,15,.97); box-shadow:0 -20px 40px rgba(0,0,0,.35); }
-  h1 { font-size:32px; } .big { font-size:38px; }
+  h1 { font-size:28px; } .big { font-size:38px; }
 }
 @media (prefers-reduced-motion:reduce) { .meter i { transition:none; } }
