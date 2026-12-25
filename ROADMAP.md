@@ -16,14 +16,14 @@ Checked items are done on `feat/live-eeg`. Order matters: the first block unbloc
 
 ## B. Decoding quality
 - [x] 11. CSP + LDA decoder option (standard MI baseline)
-- [ ] 12. Riemannian tangent-space decoder (pyriemann)
+- [x] 12. Riemannian tangent-space decoder (in-house tangent space, no pyriemann dependency)
 - [ ] 13. EEGNet template (replaces the stub) with ONNX export
 - [x] 14. Probability smoothing (EMA) and a dwell requirement before commands
 - [ ] 15. "Rest" class so the arm stays still when you are not imagining
 - [ ] 16. Adaptive recalibration (unsupervised mean shift between sessions)
 - [ ] 17. Per-user model files with metadata (date, headset, accuracy)
-- [ ] 18. Honest evaluation: whole-trial CV only (LeakCheck rule) in the calibration report
-- [ ] 19. Artifact rejection (blink/jaw thresholds) before decoding
+- [x] 18. Honest evaluation: whole-trial CV only (LeakCheck rule) in the calibration report
+- [x] 19. Artifact rejection (blink/jaw thresholds) before decoding
 - [ ] 20. Benchmark on BCI Competition IV 2a/2b and PhysioNet MI, with results table
 
 ## C. Shared autonomy and robot

@@ -31,6 +31,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
   const [decoding, setDecoding] = useState(false);
   const [lastMs, setLastMs] = useState<number | null>(null);
   const [ageMs, setAgeMs] = useState<number | null>(null);
+  const [artifact, setArtifact] = useState(false);
   const abort = useRef(false);
   const cb = useRef(onPrediction);
   cb.current = onPrediction;
@@ -55,6 +56,9 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             // Feeds the arm's watchdog; it disarms if these stop while motion is enabled.
             void robot.liveHeartbeat().catch(() => {});
           }
+          // A blink, clench or loose electrode: nothing reaches the gate until the signal is clean again.
+          setArtifact(!!p.artifact);
+          if (p.artifact) return;
           // Smoothed probabilities (backend EMA) feed the same agreement gate as other sources.
           cb.current({
             label: p.smoothed_label ?? p.label,
@@ -164,6 +168,7 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             <Field label="Decoder" hint={decoder === "population" ? "Needs C3, Cz and C4. Learns your signal from about 30 s of EEG, no cues." : "You do a cued calibration first."}>
               <select value={decoder} onChange={(e) => setDecoder(e.target.value as LiveDecoder)}>
                 <option value="population">Ready now (trained on 105 people)</option>
+                <option value="riemann">Calibrate for me (Riemannian, most robust)</option>
                 <option value="csp">Calibrate for me (CSP)</option>
                 <option value="bandpower">Calibrate for me (band power)</option>
               </select>
@@ -202,7 +207,8 @@ export function LivePanel({ onPrediction }: { onPrediction: (p: LiveOutput) => v
             </div>
           )}
           {decoding && aligning && <p className="help" role="status">Learning your signal: {aligning.n} of {aligning.of} windows. Relax and keep still.</p>}
-          {decoding && !aligning && <p className="help" role="status">Decoding the last {status.decoder === "population" ? 3 : 2} s of EEG every {POLL_MS} ms. The safety gate below still decides every movement.</p>}
+          {decoding && artifact && <p className="help" role="status">Paused: that looked like a blink, jaw clench or loose electrode. Decoding resumes when the signal is clean.</p>}
+          {decoding && !aligning && !artifact && <p className="help" role="status">Decoding the last {status.decoder === "population" ? 3 : 2} s of EEG every {POLL_MS} ms. The safety gate below still decides every movement.</p>}
         </>
       )}
       {error && <p className="inline-error" role="alert">{error}</p>}
