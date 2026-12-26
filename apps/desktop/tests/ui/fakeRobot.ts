@@ -12,6 +12,7 @@ export class FakeRobot {
   state: "disconnected" | "connected" | "lost" = "disconnected";
   armed = false;
   estop = false;
+  heartbeats = 0;
   target: Pose | null = null;
   lostReason: string | null = null;
   ports = [{ path: "/dev/cu.usbserial-0001", description: "CP2102 USB to UART (USB 10c4:ea60)", likely_roarm: true }];
@@ -94,6 +95,11 @@ export class FakeRobot {
       case "robot_decoder_command":
         if (args.confidence < args.threshold) throw `Rejected: confidence ${args.confidence} is below the threshold.`;
         return this.move(args.command);
+      case "robot_live_heartbeat":
+        this.heartbeats += 1;
+        return null;
+      case "robot_live_stopped":
+        return null;
       case "robot_estop":
         this.estop = true;
         this.armed = false;

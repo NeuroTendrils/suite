@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use NeuroTendrils Suite, please cite it as below."
+title: "NeuroTendrils Suite: open EEG-to-robot-arm brain-computer interface toolkit"
+authors:
+  - family-names: Jian
+    given-names: Ryan
+  - name: "NeuroTendrils"
+repository-code: "https://github.com/NeuroTendrils/suite"
+type: software
+version: 0.1.0
+date-released: 2026-12-19
+keywords: [brain-computer interface, EEG, motor imagery, robotics, shared autonomy]

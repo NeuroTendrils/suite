@@ -30,6 +30,9 @@ pub struct Config {
     /// Feedback within this distance (rad) of the target counts as "reached". Also how far
     /// past the app limits a measured joint may be and still be armed (sensor noise).
     pub reach_tolerance: f64,
+    /// Live-EEG watchdog: if the live decoder stops sending heartbeats for this long while
+    /// motion is enabled, the arm is disarmed. Live decoder commands also need a fresh heartbeat.
+    pub decoder_watchdog: Duration,
 }
 
 impl Default for Config {
@@ -43,6 +46,7 @@ impl Default for Config {
             min_decoder_confidence: 0.6,
             handshake_attempts: 3,
             reach_tolerance: 0.08,
+            decoder_watchdog: Duration::from_millis(2000),
         }
     }
 }
@@ -65,8 +69,8 @@ pub struct Event {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EegSource {
-    /// Streaming from an EEG amplifier. Not available in this build; accepted so the
-    /// interlock does not need changing when a live source is added.
+    /// Streaming from an EEG amplifier (BrainFlow or LSL via the backend `live.*` commands).
+    /// Goes through exactly the same confidence, cooldown and motion-enabled checks.
     Live,
     /// Recorded earlier and replayed from a saved study.
     Prerecorded,
@@ -119,6 +123,7 @@ struct Inner {
     target: Option<Pose>,
     last_motion: Option<Instant>,
     last_decoder_motion: Option<Instant>,
+    live_heartbeat: Option<Instant>,
     last_delivery: Option<Delivery>,
     estop_confirmed: Option<bool>,
     failures: u32,
@@ -170,6 +175,7 @@ impl Robot {
                 target: None,
                 last_motion: None,
                 last_decoder_motion: None,
+                live_heartbeat: None,
                 last_delivery: None,
                 estop_confirmed: None,
                 failures: 0,
@@ -292,6 +298,21 @@ impl Robot {
             inner.target = None;
             inner.log("warn", "The arm rebooted (power or USB reset) and ran its power-on move. Disarmed.");
         }
+        if let Some(t) = inner.live_heartbeat {
+            if t.elapsed() > self.cfg.decoder_watchdog {
+                inner.live_heartbeat = None;
+                if inner.armed {
+                    inner.armed = false;
+                    inner.log(
+                        "warn",
+                        format!(
+                            "Watchdog: no live EEG decode for {} ms. Disarmed.",
+                            self.cfg.decoder_watchdog.as_millis()
+                        ),
+                    );
+                }
+            }
+        }
         if inner.failures >= self.cfg.loss_after_failures {
             let reason = format!("No feedback from the arm {} times in a row.", inner.failures);
             inner.log("error", format!("Connection lost: {reason} Disarmed; no commands will be sent until you reconnect."));
@@ -332,6 +353,16 @@ impl Robot {
         inner.target = Some(clamped);
         inner.log("info", "Motion enabled after the operator confirmed the area is safe.");
         Ok(())
+    }
+
+    /// The live decoder produced a fresh prediction. Keeps the watchdog fed.
+    pub fn live_heartbeat(&self) {
+        self.lock().live_heartbeat = Some(Instant::now());
+    }
+
+    /// The live decoder stopped on purpose; the watchdog stops watching.
+    pub fn live_stopped(&self) {
+        self.lock().live_heartbeat = None;
     }
 
     pub fn disarm(&self) {
@@ -420,9 +451,6 @@ impl Robot {
         threshold: f64,
         source: EegSource,
     ) -> Result<MoveReport, String> {
-        if source == EegSource::Live {
-            return Err("Live EEG is not supported in this build.".into());
-        }
         if !(confidence.is_finite() && threshold.is_finite()) {
             return Err("Confidence must be a number.".into());
         }
@@ -436,6 +464,11 @@ impl Robot {
             return Err(format!("Rejected: confidence {confidence:.2} is below the threshold {threshold:.2}."));
         }
         let mut inner = self.lock();
+        if source == EegSource::Live
+            && !inner.live_heartbeat.is_some_and(|t| t.elapsed() <= self.cfg.decoder_watchdog)
+        {
+            return Err("Rejected: no fresh live EEG decode (watchdog).".into());
+        }
         if let Some(t) = inner.last_decoder_motion {
             if t.elapsed() < self.cfg.decoder_cooldown {
                 return Err(format!(
@@ -802,12 +835,15 @@ mod tests {
     }
 
     #[test]
-    fn live_eeg_is_rejected_because_this_build_has_no_live_source() {
+    fn live_eeg_passes_the_same_gate_as_other_sources() {
         let (robot, script, _) = connected();
         robot.arm(true).unwrap();
-        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.99, 0.7, EegSource::Live).unwrap_err();
-        assert!(err.contains("Live EEG"), "{err}");
+        robot.live_heartbeat();
+        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.65, 0.7, EegSource::Live).unwrap_err();
+        assert!(err.contains("below the threshold"), "{err}");
         assert_eq!(motion_count(&script), 0);
+        robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).unwrap();
+        assert_eq!(motion_count(&script), 1);
     }
 
     #[test]
@@ -846,5 +882,74 @@ mod tests {
             Some(json!({"T":1051,"x":0,"y":0,"z":0,"b":0.59,"s":0.0,"e":1.57,"t":3.14}));
         robot.poll(generation);
         assert_eq!(robot.status().at_target, Some(true));
+    }
+
+    #[test]
+    fn watchdog_disarms_when_live_decoding_stops() {
+        let script = Arc::new(StdMutex::new(Script { feedback_ok: true, ..Default::default() }));
+        let robot = Robot::new(Config { decoder_watchdog: Duration::from_millis(40), ..fast_cfg() });
+        let generation = robot.connect(Box::new(MockLink(script.clone()))).unwrap();
+        robot.arm(true).unwrap();
+        robot.live_heartbeat();
+        assert!(robot.poll(generation));
+        assert!(robot.status().armed, "fresh heartbeat keeps motion enabled");
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(robot.poll(generation));
+        assert!(!robot.status().armed, "stale live stream must disarm");
+        let before = motion_count(&script);
+        assert!(robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).is_err());
+        assert_eq!(motion_count(&script), before);
+    }
+
+    #[test]
+    fn live_commands_need_a_fresh_heartbeat_but_stopping_on_purpose_does_not_disarm() {
+        let (robot, script, generation) = connected();
+        robot.arm(true).unwrap();
+        let err = robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Live).unwrap_err();
+        assert!(err.contains("watchdog"), "{err}");
+        assert_eq!(motion_count(&script), 0);
+        robot.live_heartbeat();
+        robot.live_stopped();
+        assert!(robot.poll(generation));
+        assert!(robot.status().armed, "an intentional stop is not a fault");
+        // Other sources are unaffected by the live watchdog.
+        robot.decoder_command(SafeCommand::TurnLeft, 0.9, 0.7, EegSource::Simulated).unwrap();
+    }
+
+    /// Latency of the safety gate: decoder prediction -> checks -> command written to the link.
+    /// Uses the mock link, so it measures this code only; serial transfer and servo motion are
+    /// measured on hardware (docs/guides/LATENCY.md). Run with `--nocapture` to see the numbers.
+    #[test]
+    fn decoder_gate_latency() {
+        let script = Arc::new(StdMutex::new(Script { feedback_ok: true, ..Default::default() }));
+        let robot = Robot::new(Config {
+            motion_interval: Duration::ZERO,
+            decoder_cooldown: Duration::ZERO,
+            handshake_attempts: 1,
+            ..Config::default()
+        });
+        let generation = robot.connect(Box::new(MockLink(script.clone()))).unwrap();
+        robot.arm(true).unwrap();
+        let (mut accept, mut reject) = (Vec::new(), Vec::new());
+        for i in 0..400 {
+            robot.live_heartbeat();
+            assert!(robot.poll(generation));
+            let cmd = if i % 2 == 0 { SafeCommand::TurnLeft } else { SafeCommand::TurnRight };
+            let t = Instant::now();
+            robot.decoder_command(cmd, 0.9, 0.7, EegSource::Live).unwrap();
+            accept.push(t.elapsed().as_secs_f64() * 1e3);
+            let t = Instant::now();
+            assert!(robot.decoder_command(cmd, 0.5, 0.7, EegSource::Live).is_err());
+            reject.push(t.elapsed().as_secs_f64() * 1e3);
+        }
+        assert_eq!(motion_count(&script), 400, "every accepted prediction reached the link exactly once");
+        let pct = |v: &mut Vec<f64>, q: f64| {
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[((v.len() - 1) as f64 * q).round() as usize]
+        };
+        let (a50, a99) = (pct(&mut accept, 0.5), pct(&mut accept, 0.99));
+        let (r50, r99) = (pct(&mut reject, 0.5), pct(&mut reject, 0.99));
+        println!("gate accept p50 {a50:.4} ms p99 {a99:.4} ms; reject p50 {r50:.4} ms p99 {r99:.4} ms");
+        assert!(a99 < 5.0, "gate accept p99 {a99} ms");
     }
 }

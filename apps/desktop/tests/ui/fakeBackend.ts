@@ -302,8 +302,18 @@ export class FakeBackend {
     };
   }
 
+  /** Live EEG: whether `live.start` reports an already-trained decoder (skips the timed calibration). */
+  liveTrained = false;
+  private liveStatus() {
+    return { running: true, kind: "brainflow", sfreq: 250, channels: ["C3", "C4"], buffered_s: 4, samples_total: 1000, calibration: {}, trained: this.liveTrained, cv_accuracy: this.liveTrained ? 0.82 : null, cue: null };
+  }
+
   handlers: Record<string, Handler> = {
     health: () => ({ status: "ok", version: "test" }),
+    "live.start": () => this.liveStatus(),
+    "live.status": () => this.liveStatus(),
+    "live.stop": () => ({ running: false }),
+    "live.predict": () => ({ ready: true, label: "left_hand", confidence: 0.9, proba: [{ cls: "left_hand", p: 0.9 }, { cls: "right_hand", p: 0.1 }], decode_ms: 1.2, samples_total: 1200, sample_age_ms: 4, smoothed_label: "left_hand", smoothed_confidence: 0.85, command: null }),
     "studies.list": () => ({ studies: this.studies.map((s) => this.summary(s)) }),
     "studies.create": (p) => this.summary(this.addStudy(p.name, p.task_name ?? null)),
     "studies.manager": (p) => this.manager(this.study(p.study_id)),

@@ -10,7 +10,7 @@ This repo also includes mobile source, content, authoring tools, and the learnin
 
 **Learn** — offline EEG lessons, quizzes, simulations, and local progress; no study or backend required.
 
-**BCI Lab** — EEG → AI prediction → safety gate → Waveshare RoArm-M2-S arm, with simulated or prerecorded EEG (no live EEG yet). See [docs/guides/ROBOT_ARM.md](docs/guides/ROBOT_ARM.md).
+**BCI Lab** — EEG → AI prediction → safety gate → Waveshare RoArm-M2-S arm, with simulated, prerecorded, or live EEG (Muse/OpenBCI via BrainFlow, or any LSL stream). See [docs/guides/LIVE_EEG.md](docs/guides/LIVE_EEG.md) and the measured loop latency in [docs/guides/LATENCY.md](docs/guides/LATENCY.md) (newest sample → command ready: 4.7 ms p50 on a simulated headset). See [docs/guides/ROBOT_ARM.md](docs/guides/ROBOT_ARM.md).
 
 1. **NeuroFlow** — import, visualize, reject, plans, ICA/ERP, epochs, features, analysis
 2. **NeuroStudio** — datasets/splits, training-only selection of regularized EEG baselines, held-out eval/infer/explain, reports, export

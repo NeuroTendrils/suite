@@ -48,6 +48,10 @@ export const robot = {
   preset: (command: SafeCommand) => robotCall<MoveReport>("robot_preset", { command }),
   decoder: (command: SafeCommand, confidence: number, threshold: number, source: EegSource) =>
     robotCall<MoveReport>("robot_decoder_command", { command, confidence, threshold, source }),
+  /** Feed the arm's live-EEG watchdog after each fresh live prediction. */
+  liveHeartbeat: () => robotCall<null>("robot_live_heartbeat"),
+  /** Tell the watchdog live decoding stopped on purpose. */
+  liveStopped: () => robotCall<null>("robot_live_stopped"),
   estop: () => robotCall<string>("robot_estop"),
   clearEstop: (operatorConfirmedSafe: boolean) => robotCall<RobotStatus>("robot_clear_estop", { operatorConfirmedSafe }),
 };

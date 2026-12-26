@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { button, click, fireEvent, freshBackend, harness, nav, screen, settle, start, within } from "./harness";
+import { waitFor } from "@testing-library/react";
 
 beforeEach(() => {
   freshBackend();
@@ -34,12 +35,27 @@ async function connectAndArm() {
 }
 
 describe("BCI Lab", () => {
-  test("defaults to clearly labelled simulated EEG, and live EEG is unavailable", async () => {
+  test("defaults to clearly labelled simulated EEG; live EEG is selectable", async () => {
     await openLab();
     expect(radio(/Simulated EEG/).checked).toBe(true);
-    expect(radio(/Live EEG/).disabled).toBe(true);
+    expect(radio(/Live EEG/).disabled).toBe(false);
     expect(document.querySelector(".lab-source")?.textContent).toContain("Data source: Simulated EEG");
     expect(document.querySelector(".lab-source")?.textContent).toContain("Not a measurement");
+  });
+
+  test("live EEG connects, needs calibration, then decodes into the gate", async () => {
+    await openLab();
+    await click(radio(/Live EEG/));
+    await click(button("Connect headset"));
+    expect(harness.backend.calls.some((c) => c.command === "live.start")).toBe(true);
+    expect(button("Start decoding").disabled).toBe(true);
+    await click(button("Disconnect"));
+    harness.backend.liveTrained = true;
+    await click(button("Connect headset"));
+    expect(document.querySelector(".lab-live")?.textContent).toContain("calibration accuracy 82%");
+    await click(button("Start decoding"));
+    await waitFor(() => expect(document.querySelector(".lab-source")?.textContent).toContain("Live EEG"));
+    await waitFor(() => expect(screen.getByLabelText("Safety gate checks").querySelectorAll("li")).toHaveLength(4), { timeout: 3000 });
   });
 
   test("a simulated trial produces a prediction, probabilities, and gate checks", async () => {
