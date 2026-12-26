@@ -21,7 +21,7 @@ jobs:
         run: |
           pip install pip-audit
           cd backend && pip install -e . && pip-audit --progress-spinner off
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - name: npm audit
         continue-on-error: true  # report-only until findings are triaged (ROADMAP 66)
