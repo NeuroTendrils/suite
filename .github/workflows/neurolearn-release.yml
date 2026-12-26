@@ -36,7 +36,7 @@ jobs:
       - name: Build APK
         run: flutter build apk --release --build-name=${GITHUB_REF_NAME#neurolearn-v}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: neurolearn-android
           path: apps/neurolearn/app/build/app/outputs/flutter-apk/app-release.apk
@@ -56,7 +56,7 @@ jobs:
       - run: flutter build web --release
       - name: Package web build
         run: tar -czf ../neurolearn-web.tar.gz -C build/web .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: neurolearn-web
           path: apps/neurolearn/neurolearn-web.tar.gz
