@@ -32,7 +32,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/neurolearn/app/build/web
   deploy:
