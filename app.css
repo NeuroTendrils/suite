@@ -9,7 +9,7 @@
   --acc:#1f5fa8; --warn:#a8461a; --ok:#1f7a4d;
   /* chart colours, read by the canvases */
   --c-ink:#1b1c1e; --c-dim:#575b61; --c-grid:rgba(27,28,30,.09); --c-track:rgba(27,28,30,.06);
-  --c-train:rgba(27,28,30,.22); --c-test:#1f5fa8; --c-leak:#a8461a; --c-ok:#1f7a4d; --c-trace:#1f5fa8; --c-trace2:rgba(27,28,30,.4);
+  --c-train:rgba(27,28,30,.22); --c-test:#1f5fa8; --c-leak:#a8461a; --c-ok:#1f7a4d; --c-trace:#1f5fa8; --c-trace2:rgba(27,28,30,.4); --c-band:rgba(31,95,168,.09);
   --serif:"Plex Serif",Georgia,serif; --sans:"Plex",system-ui,sans-serif; --mono:"Plex Mono",ui-monospace,Menlo,monospace;
 }
 * { box-sizing:border-box; }

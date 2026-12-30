@@ -15,15 +15,27 @@
   <main class="panel">
     <p class="kicker">NeuroTendrils</p>
     <h1>An arm that waits until it’s sure</h1>
-    <p class="lede">Pick what the simulated person is imagining. The decoder guesses four times a second. The safety gate lets the arm move only after a few confident guesses in a row (three to start; you can change it).</p>
+    <p class="lede">Watch a simulated headset, or replay real EEG from a public dataset. Pick what the simulated person is imagining. The decoder guesses four times a second. The safety gate lets the arm move only after a few confident guesses in a row (three to start; you can change it).</p>
 
     <section class="card" aria-labelledby="h-imag">
       <h2 id="h-imag">The person imagines</h2>
-      <div class="seg" id="intent" role="group" aria-label="Imagined movement">
-        <button data-v="left" aria-pressed="false">Left hand</button><button data-v="rest" aria-pressed="true">Resting</button><button data-v="right" aria-pressed="false">Right hand</button>
+      <div class="seg" id="src" role="group" aria-label="EEG source">
+        <button data-v="sim" aria-pressed="true">Simulated</button><button data-v="replay" aria-pressed="false">Real EEG replay</button>
       </div>
-      <canvas class="plot" id="eeg" role="img" aria-label="Simulated EEG over the left, middle and right motor cortex"></canvas>
-      <p class="note">Simulated EEG. When a hand is imagined, the 10 Hz rhythm weakens over the opposite side of the head.</p>
+      <div id="simCtl">
+        <div class="seg" id="intent" role="group" aria-label="Imagined movement">
+          <button data-v="left" aria-pressed="false">Left hand</button><button data-v="rest" aria-pressed="true">Resting</button><button data-v="right" aria-pressed="false">Right hand</button>
+        </div>
+      </div>
+      <div id="repCtl" hidden>
+        <div class="seg" id="person" role="group" aria-label="Recorded person">
+          <button data-v="S031" aria-pressed="false">Strong</button><button data-v="S016" aria-pressed="true">Typical</button><button data-v="S009" aria-pressed="false">Weak</button>
+        </div>
+        <p class="note" id="who" aria-live="polite">Loading…</p>
+        <div class="row" style="justify-content:space-between"><span class="note">Cue on screen</span><span class="big" id="cue" style="font-size:22px">Rest</span></div>
+      </div>
+      <canvas class="plot" id="eeg" role="img" aria-label="EEG over the left, middle and right motor cortex"></canvas>
+      <p class="note" id="eegNote">Simulated EEG. When a hand is imagined, the 10 Hz rhythm weakens over the opposite side of the head.</p>
     </section>
 
     <section class="card" aria-labelledby="h-dec">
@@ -53,7 +65,8 @@
 
     <section class="card" aria-labelledby="h-meas">
       <h2 id="h-meas">What has been measured</h2>
-      <p class="note"><b style="color:var(--ink)">62.6%</b> three-class accuracy with no calibration, tested on 105 people from a public dataset (3 channels, offline). A person’s own decoder trained on all their trials: 58.6%.</p>
+      <p class="note"><b style="color:var(--ink)">65.1%</b> left-vs-right hand accuracy with no calibration, each of 109 people from a public dataset tested on a decoder built without them (3 channels, 2 s window, offline). 60 of the 109 scored above 60%.</p>
+      <p class="note">The replay: PhysioNet EEG Motor Movement/Imagery Database, run 12 (imagined fists), three people picked from the top, middle and bottom of that spread. Decoder outputs were computed offline every 250 ms, the same way the live loop slides its window. This decoder knows only left vs right, so during rest it still guesses: the gate has to hold those back.</p>
       <p class="note"><b style="color:var(--ink)">4.7 ms</b> median from EEG sample to the arm’s safety gate, on a simulated headset. It has not yet run on real hardware.</p>
     </section>
 
