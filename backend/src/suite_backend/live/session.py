@@ -37,7 +37,7 @@ class LiveSession:
         self.decoder_kind = decoder
         if decoder == "population":
             from suite_backend.live.transfer import AlignedPopulationDecoder
-            self.decoder = AlignedPopulationDecoder(self.sfreq, max(window_s, 3.0))
+            self.decoder = AlignedPopulationDecoder(self.sfreq)   # window comes from the model file
             names = [c.lower() for c in source.channel_names]
             want = [c.lower() for c in self.decoder.channels]
             if all(c in names for c in want):

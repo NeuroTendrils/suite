@@ -39,3 +39,19 @@ def test_table_rows():
         assert round(100 * _mean(rows, "own_only"), 1) == own
         assert round(100 * _mean(rows, "transfer"), 1) == pop
         assert sum(float(r["transfer"]) > float(r["own_only"]) for r in rows) == better
+
+
+def test_dec30_decision_window_numbers():
+    """CALIBRATION_FREE.md, Dec 30 retrain: 3 s window 62.1% vs 2 s window 65.1%, 109 people, Wilcoxon p < 0.01."""
+    from scipy.stats import wilcoxon
+    W = F.parent / "neurotendrils_decision_window_per_person.csv"
+    with open(W, newline="") as f:
+        rows = list(csv.DictReader(f))
+    old = [float(r["acc_3s_window_dec26_model"]) for r in rows]
+    new = [float(r["acc_2s_window_dec30_model"]) for r in rows]
+    assert len(rows) == 109
+    assert round(100 * sum(old) / len(old), 1) == 62.1
+    assert round(100 * sum(new) / len(new), 1) == 65.1
+    assert sum(n > o for n, o in zip(new, old)) == 50 and sum(n < o for n, o in zip(new, old)) == 29
+    assert sum(n > 0.6 for n in new) == 60 and sum(o > 0.6 for o in old) == 49
+    assert wilcoxon(new, old).pvalue < 0.01
