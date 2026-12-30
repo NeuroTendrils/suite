@@ -22,6 +22,21 @@ What these numbers are not:
 - **The cooldown is deliberate.** The default `decoder_cooldown` of 2.5 s and `motion_interval` of 0.6 s are safety limits, not latency.
 - **These numbers leave out Bluetooth, servo motion and the Tauri webview round trip.** Bluetooth headsets (Muse) add tens of ms. The hardware protocol below measures all of it.
 
+## Real recording through LSL (2026-12-30, Linux x86-64 cloud VM)
+
+The 4.7 ms above came from a synthetic board. This replaces the synthetic signal with real EEG: PhysioNet EEGMMIDB
+S001 run 4 (C3/Cz/C4), streamed at its true 160 Hz through a Lab Streaming Layer outlet
+(`python -m suite_backend.sim.lsl_replay`), read by the same live loop. 600 decisions at 10 Hz over 60 s each.
+Still no physical headset: Bluetooth and the amplifier's own buffering are not in these numbers.
+
+| Delivery | Decode (p50 / p95) | Through IPC | Newest sample age | **Newest sample → command ready for the gate** |
+|---|---|---|---|---|
+| 1 sample per LSL chunk | 1.15 / 1.49 ms | 1.32 / 1.68 ms | 3.75 / 7.57 ms | **6.2 / 9.0 ms** |
+| 4 samples per chunk (25 ms blocks, like many amplifiers) | 1.32 / 1.74 ms | 1.50 / 1.97 ms | 12.3 / 13.3 ms | **13.9 / 15.1 ms** |
+
+The compute stays near 1.5 ms. What changes is how long the newest sample has waited, which the device's sample rate
+and block size set, not the software. Raw: `docs/benchmarks/live-loop-lsl-replay-eegmmidb-chunk{1,4}.json`.
+
 ## Window length: accuracy vs waiting for data (real EEG, 2026-12-20)
 
 The decoder needs a window of EEG before it can decide, so the window length is usually the biggest delay in the loop, far above the ~5 ms of software. Measured on PhysioNet EEGMMIDB motor imagery (left vs right hand, imagined), 105 people, channels C3/Cz/C4, 45 trials each, window taken from the start of each trial, 5-fold cross-validation with one window per trial (no split leakage). Mean accuracy across people, chance = 0.50:
