@@ -64,8 +64,15 @@ Rebuild with `python -m suite_backend.sim.train_population --data <EEGMMIDB fold
 --lead-s 0.25 --pad-s 1`). The model file now records its window, and the live decoder reads it from there.
 
 Also tried, no clear gain: five narrower bands instead of mu and beta (62.3%), a stronger penalty on the logistic
-regression (62.1%). Seven motor channels (C5 to C6) instead of three scored 64.5% with the old 3 s window (p =
-0.01): worth a model of its own for research caps.
+regression (62.1%).
+
+**Research caps: a 7-channel model (Dec 31).** Seven motor channels (C5, C3, C1, Cz, C2, C4, C6), same 2 s window
+and lead-in, same leave-one-person-out test on the same 109 people: **67.3%** mean (median 66.7%), against 65.1% for
+C3/Cz/C4. Better for 44 people, worse for 25, the same for 40 (paired Wilcoxon p = 0.019); 60 of 109 above 60% in
+both. The live session picks it by itself when the device has all seven channels
+(`live/models/population_motor7.npz`, `transfer.model_for`); everything else keeps the 3-channel model. Rebuild
+with `python -m suite_backend.sim.train_population --data <folder> --channels C5,C3,C1,Cz,C2,C4,C6`. Per person:
+column `acc_7ch_2s_window_dec31_model` of the CSV above.
 
 **The EMOTIV Insight montage does not suit hand imagery.** Its five sensors (AF3, AF4, T7, T8, Pz) taken from the
 same EEGMMIDB recordings gave 56.8% with the same method, against 62.1% for C3/Cz/C4. None of them sits over the

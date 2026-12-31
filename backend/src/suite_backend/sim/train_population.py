@@ -22,10 +22,10 @@ from ..live.transfer import _model, band_covariances, logeuclid_mean, tangent
 from .replay import MOTOR3, load_eegmmidb
 
 
-def person_epochs(paths, win_s=2.0, lead_s=0.25, pad_s=1.0):
+def person_epochs(paths, win_s=2.0, lead_s=0.25, pad_s=1.0, channels=MOTOR3):
     runs = []
     for p in paths:
-        x, fs, _ch, lab = load_eegmmidb([p])
+        x, fs, _ch, lab = load_eegmmidb([p], channels)
         X, y = [], []
         on = np.flatnonzero((lab[1:] != lab[:-1]) & (lab[1:] != "rest")) + 1
         for a in on:
@@ -39,12 +39,16 @@ def person_epochs(paths, win_s=2.0, lead_s=0.25, pad_s=1.0):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
-    ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "live", "models", "population_motor3.npz"))
+    ap.add_argument("--out", default=None, help="default: live/models/population_motor<channels>.npz")
+    ap.add_argument("--channels", default=",".join(MOTOR3), help="comma-separated, e.g. C5,C3,C1,Cz,C2,C4,C6 for research caps")
     ap.add_argument("--align-trials", type=int, default=10)
     ap.add_argument("--win-s", type=float, default=2.0)
     ap.add_argument("--lead-s", type=float, default=0.25)
     ap.add_argument("--pad-s", type=float, default=1.0, help="extra EEG before the window, filtered then dropped")
     a = ap.parse_args(argv)
+    chans = tuple(c.strip() for c in a.channels.split(",") if c.strip())
+    if a.out is None:
+        a.out = os.path.join(os.path.dirname(__file__), "..", "live", "models", f"population_motor{len(chans)}.npz")
     import mne
     mne.set_log_level("ERROR")
     subs = sorted({os.path.basename(p)[:4] for p in glob.glob(os.path.join(a.data, "S*R04.edf"))})
@@ -52,7 +56,7 @@ def main(argv=None):
     for s in subs:
         paths = [os.path.join(a.data, f"{s}R{r:02d}.edf") for r in (4, 8, 12)]
         if all(os.path.exists(p) for p in paths):
-            P[s], fs = person_epochs(paths, a.win_s, a.lead_s, a.pad_s)
+            P[s], fs = person_epochs(paths, a.win_s, a.lead_s, a.pad_s, chans)
     feats = {}
     for s, runs in P.items():
         C = np.concatenate([c for c, _ in runs]); y = np.concatenate([l for _, l in runs])
@@ -68,11 +72,11 @@ def main(argv=None):
     y = np.concatenate([f[1] for f in feats.values()])
     loso = float(np.mean(list(accs.values())))
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    np.savez_compressed(a.out, X=X, y=y.astype("U16"), channels=np.array(MOTOR3), sfreq=fs, window_s=a.win_s, lead_s=a.lead_s, pad_s=a.pad_s, loso_accuracy=loso,
+    np.savez_compressed(a.out, X=X, y=y.astype("U16"), channels=np.array(chans), sfreq=fs, window_s=a.win_s, lead_s=a.lead_s, pad_s=a.pad_s, loso_accuracy=loso,
                         people=len(P), source="PhysioNet EEGMMIDB runs 4/8/12, imagined left/right hand")
     print(json.dumps({"people": len(P), "trials": len(y), "loso_accuracy_mean": loso,
                       "loso_accuracy_median": float(np.median(list(accs.values()))),
-                      "above_0.6": int(sum(v > 0.6 for v in accs.values())), "window_s": a.win_s, "out": os.path.abspath(a.out)}))
+                      "above_0.6": int(sum(v > 0.6 for v in accs.values())), "window_s": a.win_s, "channels": list(chans), "out": os.path.abspath(a.out)}))
     return accs
 
 

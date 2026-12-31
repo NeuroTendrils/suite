@@ -24,6 +24,18 @@ from sklearn.preprocessing import StandardScaler
 
 BANDS = ((8.0, 13.0), (13.0, 30.0))
 DEFAULT_MODEL = os.path.join(os.path.dirname(__file__), "models", "population_motor3.npz")
+MOTOR7_MODEL = os.path.join(os.path.dirname(__file__), "models", "population_motor7.npz")
+
+
+def model_for(channel_names) -> str:
+    """The ready-now model a device can use: the 7-channel one (C5 to C6) on a research cap that has all seven,
+    otherwise the 3-channel one (C3, Cz, C4). 67.3% vs 65.1% on the same 109 people: docs/guides/CALIBRATION_FREE.md."""
+    have = {str(c).lower() for c in channel_names}
+    if os.path.exists(MOTOR7_MODEL):
+        want = [str(c).lower() for c in np.load(MOTOR7_MODEL, allow_pickle=False)["channels"]]
+        if all(c in have for c in want):
+            return MOTOR7_MODEL
+    return DEFAULT_MODEL
 _IU = None
 
 

@@ -55,3 +55,17 @@ def test_dec30_decision_window_numbers():
     assert sum(n > o for n, o in zip(new, old)) == 50 and sum(n < o for n, o in zip(new, old)) == 29
     assert sum(n > 0.6 for n in new) == 60 and sum(o > 0.6 for o in old) == 49
     assert wilcoxon(new, old).pvalue < 0.01
+
+
+def test_dec31_seven_channel_numbers():
+    """CALIBRATION_FREE.md: the 7-channel model (C5 to C6) 67.3% vs 65.1% for C3/Cz/C4, same 109 people, p < 0.05."""
+    from scipy.stats import wilcoxon
+    W = F.parent / "neurotendrils_decision_window_per_person.csv"
+    with open(W, newline="") as f:
+        rows = list(csv.DictReader(f))
+    three = [float(r["acc_2s_window_dec30_model"]) for r in rows]
+    seven = [float(r["acc_7ch_2s_window_dec31_model"]) for r in rows]
+    assert round(100 * sum(seven) / len(seven), 1) == 67.3
+    assert sum(s > t for s, t in zip(seven, three)) == 44 and sum(s < t for s, t in zip(seven, three)) == 25
+    assert sum(s > 0.6 for s in seven) == 60
+    assert wilcoxon(seven, three).pvalue < 0.05
