@@ -36,8 +36,9 @@ class LiveSession:
             raise ValueError(f"unknown decoder {decoder!r}")
         self.decoder_kind = decoder
         if decoder == "population":
-            from suite_backend.live.transfer import AlignedPopulationDecoder
-            self.decoder = AlignedPopulationDecoder(self.sfreq, max(window_s, 3.0))
+            from suite_backend.live.transfer import AlignedPopulationDecoder, model_for
+            # window comes from the model file; a cap with C5 to C6 gets the 7-channel model
+            self.decoder = AlignedPopulationDecoder(self.sfreq, model_path=model_for(source.channel_names))
             names = [c.lower() for c in source.channel_names]
             want = [c.lower() for c in self.decoder.channels]
             if all(c in names for c in want):

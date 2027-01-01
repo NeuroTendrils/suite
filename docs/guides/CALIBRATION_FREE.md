@@ -12,7 +12,7 @@ labels. The Suite collects it from ten 3-second windows of whatever the person i
 starts decoding. If the person does give labelled trials, "Fine-tune" adds them to the population data at 10x
 weight.
 
-Choose **Decoder: Ready now** in BCI Lab > Live. The model file is `live/models/population_motor3.npz` (216 kB);
+Choose **Decoder: Ready now** in BCI Lab > Live. The model file is `live/models/population_motor3.npz` (220 kB);
 rebuild it with `python -m suite_backend.sim.train_population --data <EEGMMIDB folder>`.
 
 ## Results (offline, leave one person out, 105 people)
@@ -38,6 +38,46 @@ Without alignment the pooled model gets 59.5%, so alignment is what makes poolin
 Limits: this is replayed public EEG, not a live user; EEGMMIDB is one lab's 64-channel gel cap reduced to three
 channels, and a consumer headset will differ; 62% is still far from reliable control, which is why the clench
 switch, the safety gate and shared autonomy stay in the loop.
+
+## Dec 30 retrain: a 2 s decision window
+
+The first model decided on a 3 s window starting 0.5 s after the cue. Motor-imagery desynchronisation is strongest
+in the first two seconds, so a shorter, earlier window both answers a second sooner and drops EEG that carries
+little. The retrained model decides on the newest 2 s (0.25 to 2.25 s after the cue in training). Its band filters
+also run over 1 s of earlier EEG, which is then dropped: the live buffer always has that second, and filtering a
+window on its own distorts its edges.
+
+Same 109 people, same leave-one-person-out test (last imagery run, 10 unlabelled windows for alignment, no
+labelled trials):
+
+| Model | Mean accuracy | Median | People above 60% |
+|---|---|---|---|
+| Dec 26, 3 s window | 62.1% | 60.0% | 49 / 109 |
+| Dec 30, 2 s window, 1 s filter lead-in | 65.1% | 66.7% | 60 / 109 |
+
+Better for 50 people, worse for 29, the same for 30 (paired Wilcoxon p = 0.009). Without the 1 s lead-in the
+2 s window scored 64.2% (43 better, 31 worse, p = 0.06), so most of the gain needs it. Several windows were tried
+on the same people before this one was chosen; choosing on half the people and testing on the other half picked the
+same window, and it still gained there (63.1% to 64.4%). Per person:
+`docs/results/neurotendrils_decision_window_per_person.csv`, checked by `backend/tests/test_headline_numbers.py`.
+Rebuild with `python -m suite_backend.sim.train_population --data <EEGMMIDB folder>` (defaults `--win-s 2
+--lead-s 0.25 --pad-s 1`). The model file now records its window, and the live decoder reads it from there.
+
+Also tried, no clear gain: five narrower bands instead of mu and beta (62.3%), a stronger penalty on the logistic
+regression (62.1%).
+
+**Research caps: a 7-channel model (Dec 31).** Seven motor channels (C5, C3, C1, Cz, C2, C4, C6), same 2 s window
+and lead-in, same leave-one-person-out test on the same 109 people: **67.3%** mean (median 66.7%), against 65.1% for
+C3/Cz/C4. Better for 44 people, worse for 25, the same for 40 (paired Wilcoxon p = 0.019); 60 of 109 above 60% in
+both. The live session picks it by itself when the device has all seven channels
+(`live/models/population_motor7.npz`, `transfer.model_for`); everything else keeps the 3-channel model. Rebuild
+with `python -m suite_backend.sim.train_population --data <folder> --channels C5,C3,C1,Cz,C2,C4,C6`. Per person:
+column `acc_7ch_2s_window_dec31_model` of the CSV above.
+
+**The EMOTIV Insight montage does not suit hand imagery.** Its five sensors (AF3, AF4, T7, T8, Pz) taken from the
+same EEGMMIDB recordings gave 56.8% with the same method, against 62.1% for C3/Cz/C4. None of them sits over the
+hand area. On an Insight, the ready-now hand decoder should not be expected to work; the clench switch and
+mental-state signals are the better match.
 
 ## Lower latency in the live buffer
 

@@ -8,8 +8,9 @@ alignment", Zanini et al. 2018, doi:10.1109/tbme.2017.2742541; He & Wu 2020, doi
 is enough (ten 3 s windows), gathered while they wait. Labelled trials, if the person does give some, are added to the population
 data with a higher weight.
 
-Offline, leave-one-person-out on 105 people (docs/guides/CALIBRATION_FREE.md): 61.4% with 10 unlabelled trials
-for alignment and no labelled ones, against 58.6% for the person's own decoder after every calibration trial.
+Offline, leave-one-person-out (docs/guides/CALIBRATION_FREE.md): 65.1% on 109 people with 10 unlabelled windows for
+alignment and no labelled ones (2 s decision window, Dec 30 model); the earlier 3 s model scored 62.1% on the same
+people, and each person's own decoder after every calibration trial 58.6%.
 """
 from __future__ import annotations
 
@@ -23,6 +24,18 @@ from sklearn.preprocessing import StandardScaler
 
 BANDS = ((8.0, 13.0), (13.0, 30.0))
 DEFAULT_MODEL = os.path.join(os.path.dirname(__file__), "models", "population_motor3.npz")
+MOTOR7_MODEL = os.path.join(os.path.dirname(__file__), "models", "population_motor7.npz")
+
+
+def model_for(channel_names) -> str:
+    """The ready-now model a device can use: the 7-channel one (C5 to C6) on a research cap that has all seven,
+    otherwise the 3-channel one (C3, Cz, C4). 67.3% vs 65.1% on the same 109 people: docs/guides/CALIBRATION_FREE.md."""
+    have = {str(c).lower() for c in channel_names}
+    if os.path.exists(MOTOR7_MODEL):
+        want = [str(c).lower() for c in np.load(MOTOR7_MODEL, allow_pickle=False)["channels"]]
+        if all(c in have for c in want):
+            return MOTOR7_MODEL
+    return DEFAULT_MODEL
 _IU = None
 
 
@@ -80,11 +93,15 @@ class AlignedPopulationDecoder:
     """Drop-in for BandPowerDecoder/CspLdaDecoder (same fit/predict/features/window_n/classes), plus `observe()`
     for unlabelled data. Ready to predict once `min_align` unlabelled windows have been observed."""
 
-    def __init__(self, sfreq: float, window_s: float = 3.0, model_path: str = DEFAULT_MODEL,
+    def __init__(self, sfreq: float, window_s: float | None = None, model_path: str = DEFAULT_MODEL,
                  min_align: int = 10, own_weight: float = 10.0) -> None:
-        self.sfreq, self.window_n = sfreq, round(window_s * sfreq)
-        self.min_align, self.own_weight = min_align, own_weight
         z = np.load(model_path, allow_pickle=False)
+        if window_s is None:      # use the window the model was trained on (older model files: 3 s)
+            window_s = float(z["window_s"]) if "window_s" in z.files else 3.0
+        # the band filters run over pad_s of earlier EEG too, which is then dropped (as in training)
+        self.pad_s = float(z["pad_s"]) if "pad_s" in z.files else 0.0
+        self.sfreq, self.window_n = sfreq, round((window_s + self.pad_s) * sfreq)
+        self.min_align, self.own_weight = min_align, own_weight
         self.pop_X, self.pop_y = z["X"].astype(float), z["y"].astype(str)
         self.channels = [str(c) for c in z["channels"]]
         self.model = _model().fit(self.pop_X, self.pop_y)
@@ -95,7 +112,7 @@ class AlignedPopulationDecoder:
 
     # --- unlabelled alignment -------------------------------------------------------------------------
     def observe(self, window: np.ndarray) -> None:
-        C = band_covariances(window[:, -self.window_n:], self.sfreq)[0]
+        C = band_covariances(window[:, -self.window_n:], self.sfreq, drop_s=self.pad_s)[0]
         self._logs.append(logm(C))
         self._logs = self._logs[-120:]
         if len(self._logs) >= self.min_align:
@@ -108,7 +125,7 @@ class AlignedPopulationDecoder:
     def features(self, window: np.ndarray) -> np.ndarray:
         if self.ref is None:
             raise RuntimeError(f"needs {self.min_align} unlabelled windows first ({len(self._logs)} so far)")
-        return tangent(band_covariances(window[:, -self.window_n:], self.sfreq), self.ref)[0]
+        return tangent(band_covariances(window[:, -self.window_n:], self.sfreq, drop_s=self.pad_s), self.ref)[0]
 
     # --- optional labelled trials ---------------------------------------------------------------------
     def fit(self, windows: list[np.ndarray], labels: list[str], groups=None) -> dict:
