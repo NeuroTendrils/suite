@@ -99,7 +99,7 @@ jobs:
       # PAT scoped to NeuroTendrils/releases with Contents: read and write,
       # then save it as the RELEASES_TOKEN secret on this repo.
       - name: Publish to public releases repo
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: NeuroTendrils/releases
           token: ${{ secrets.RELEASES_TOKEN }}
